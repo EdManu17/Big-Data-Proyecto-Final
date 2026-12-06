@@ -15,19 +15,20 @@ shapely>=2.0.4
 numpy>=1.26.4
 pillow>=10.3.0
 
-# --- Etapa 2: Procesamiento Silver, Parquet y Google BigQuery Sandbox ---
+# --- Etapa 2: Procesamiento Silver, Parquet, Google BigQuery Sandbox y EDA ---
 pandas>=2.2.0
 pyarrow>=16.0.0
 scikit-learn>=1.5.0
 google-cloud-bigquery>=3.25.0
 db-dtypes>=1.2.0
+matplotlib>=3.9.0
+seaborn>=0.13.0
 
 # --- Etapa 5: Visualización Interactiva (Streamlit + Folium) ---
 streamlit>=1.36.0
 streamlit-image-comparison>=0.0.4
 folium>=0.17.0
 streamlit-folium>=0.21.0
-matplotlib>=3.9.0
 plotly>=5.22.0
 
 # Nota: El entrenamiento e inferencia GPU (torch, torchvision, timm,

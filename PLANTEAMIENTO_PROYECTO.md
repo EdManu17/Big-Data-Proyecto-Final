@@ -146,7 +146,7 @@ El pipeline sigue una **Arquitectura Medallón (Bronze → Silver → Gold)** to
 | 6 | `PermanentCrop` | Cultivo permanente | 2,500 |
 | 7 | `Residential` | Zona residencial / urbana | 3,000 |
 | 8 | `River` | Río / cauce | 2,500 |
-| 9 | `SeaLake` | Cuerpo de agua / lago / presa | 2,000 |
+| 9 | `SeaLake` | Cuerpo de agua / lago / presa | 3,000 |
 
 ### 5.2 Datos satelitales reales para monitoreo bitemporal (Sentinel-2 L2A)
 - **Fuente:** Microsoft Planetary Computer — API STAC (`https://planetarycomputer.microsoft.com/api/stac/v1`), colección `sentinel-2-l2a`.
