@@ -1,0 +1,298 @@
+\documentclass[12pt,letterpaper]{article}
+
+% Imagen y posicionamiento
+\usepackage{float}
+
+% Idioma y codificación (español como idioma principal activo)
+\usepackage[english, spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+% Márgenes, imágenes y diseño
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{babel}
+\usepackage{eso-pic} % Borde en todas las páginas
+\usepackage{setspace}
+\usepackage{microtype}
+
+% Organización del texto, tablas y enlaces
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+% Paquete para código fuente
+\usepackage{listings}
+
+% Otros paquetes
+\usepackage{amsmath}
+
+% Configuración de página (Márgenes a 2.5cm)
+\geometry{
+  letterpaper,
+  top=2.5cm,
+  bottom=2.5cm,
+  left=2.5cm,
+  right=2.5cm
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+% Estilo de secciones
+\titleformat{\section}
+  {\normalfont\Large\bfseries\centering}
+  {}{0em}{}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection.}{0.5em}{}
+
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries}
+  {\thesubsubsection.}{0.5em}{}
+
+% CONFIGURACIÓN DE COLORES Y ESTILO PARA CÓDIGO
+\definecolor{azulFuerte}{RGB}{30,150,180}
+\definecolor{fondoCodigo}{RGB}{248,250,252}
+\definecolor{bordeCodigo}{RGB}{38,135,190}
+\definecolor{comentarioCodigo}{RGB}{90,120,90}
+\definecolor{palabraCodigo}{RGB}{30,80,170}
+\definecolor{cadenaCodigo}{RGB}{170,70,30}
+
+\lstdefinestyle{estiloPython}{
+    language=Python,
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{fondoCodigo},
+    frame=single,
+    rulecolor=\color{bordeCodigo},
+    breaklines=true,
+    keepspaces=true,
+    showstringspaces=false,
+    keywordstyle=\color{palabraCodigo}\bfseries,
+    commentstyle=\color{comentarioCodigo}\itshape,
+    stringstyle=\color{cadenaCodigo},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=8pt,
+    tabsize=4,
+    xleftmargin=10pt,
+    framexleftmargin=8pt,
+    frameround=tttt,
+    inputencoding=utf8,
+    extendedchars=true,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1
+}
+
+\lstdefinestyle{estiloSQL}{
+    style=estiloPython,
+    language=SQL
+}
+
+% Establecer el estilo de Python como predeterminado
+\lstset{style=estiloPython}
+
+% Borde perimetral en todas las páginas
+\AddToShipoutPictureBG{
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[line width=8pt, color=azulFuerte]
+      ([xshift=0.7cm,yshift=-0.7cm]current page.north west)
+      rectangle
+      ([xshift=-0.7cm,yshift=0.7cm]current page.south east);
+  \end{tikzpicture}
+}
+
+\begin{document}
+
+% ==============================================================================
+% PORTADA
+% ==============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+
+\begin{tikzpicture}[remember picture, overlay]
+  % Logo IPN
+  \node[anchor=north west] at ([xshift=1.3cm,yshift=-1.3cm]current page.north west)
+  {\includegraphics[width=2.6cm]{figuras/logoIPN.png}};
+
+  % Logo UPIIT
+  \node[anchor=north east] at ([xshift=-1.3cm,yshift=-1.3cm]current page.north east)
+  {\includegraphics[width=4.5cm]{figuras/logoUPIIT.png}};
+\end{tikzpicture}
+
+\vspace*{.7cm}
+
+\begin{center}
+\bfseries
+\setstretch{1}
+\fontsize{26}{26}\selectfont
+
+Unidad Profesional
+
+Interdisciplinaria En Ingeniería Campus 
+
+Tlaxcala IPN
+
+\vspace{.7cm}
+
+Inteligencia Artificial
+
+Sexto Semestre - Parcial III
+
+Big Data
+
+\vspace{.7cm}
+
+Proyecto Final De Big Data
+
+\vspace{.7cm}
+
+Profesor
+
+Dr. Esaú Eliezer Escobar Juárez
+
+\vspace{.7cm}
+
+Alumnos - Boleta
+
+Eduardo Manuel Padilla Niño 2024710147
+
+Carlos Antonio López Prieto 2024710132
+
+Eliphelet Natanael Olvera Rodríguez 2024710161
+
+\end{center}
+\end{titlepage}
+
+\newpage
+
+% ==============================================================================
+% SECCIÓN 1: DESCRIPCIÓN DEL PROBLEMA Y MOTIVACIÓN
+% ==============================================================================
+\section{1. Descripción del Problema y Motivación}
+
+El seguimiento de los cambios en el uso y cobertura del suelo (\textit{Land Use and Land Cover}, LULC) es fundamental para el ordenamiento territorial, la conservación de ecosistemas y la planeación urbana. En el estado de Tlaxcala, la región conformada por las laderas oeste y suroeste del Parque Nacional La Malinche junto con su cinturón urbano-agrícola (que integra zonas de Chiautempan, Tlaxcala, Tetlanohcan, Teolocholco y San Pablo del Monte) enfrenta transformaciones constantes derivadas de dos fenómenos simultáneos: la pérdida de cobertura forestal en las zonas altas del volcán y el crecimiento de infraestructura urbana e industrial sobre terrenos agrícolas.
+
+Analizar manualmente miles de hectáreas mediante inspección visual de imágenes satelitales resulta lento, costoso y poco escalable. Asimismo, entrenar modelos de visión artificial sobre decenas de miles de recortes satelitales y cruzar sus predicciones entre distintas fechas exige administrar almacenamiento de objetos, formatos columnares, consultas geoespaciales y cómputo acelerado por GPU.
+
+Ante esta problemática, diseñamos e implementamos un \textit{pipeline} de Big Data en la nube que integra la ingesta de imágenes satelitales Sentinel-2, el almacenamiento y análisis exploratorio en Google BigQuery, la clasificación automática de cobertura terrestre mediante Redes Neuronales Convolucionales (CNN) y la detección bitemporal de cambios territoriales entre los años 2018 y 2025, culminando en tableros ejecutivos y una aplicación interactiva de inspección visual.
+
+% ==============================================================================
+% SECCIÓN 2: ARQUITECTURA DEL SISTEMA
+% ==============================================================================
+\section{2. Arquitectura del Sistema}
+
+La solución se diseñó bajo una arquitectura en la nube por capas (modelo Medallón: \textit{Bronze}, \textit{Silver} y \textit{Gold}) que desacopla el almacenamiento masivo de archivos binarios, la analítica estructurada en SQL y el entrenamiento profundo en GPU:
+
+\begin{itemize}
+    \item \textbf{Capa Bronze (Ingesta y Data Lake):} Almacenamiento de las imágenes crudas de entrenamiento (EuroSAT RGB) y las escenas satelitales Sentinel-2 L2A de Tlaxcala (2018 y 2025) obtenidas vía la API STAC de Microsoft Planetary Computer dentro de Google Cloud Storage (GCS).
+    \item \textbf{Capa Silver (Procesamiento y Formato Columnar):} Validación de integridad de archivos, calibración radiométrica consistente entre 2018 y 2025, reproyección métrica a UTM Zona 14N (\texttt{EPSG:32614}), teselado en cuadrícula uniforme de $64 \times 64$ píxeles ($40.96\text{ ha}$ por celda) y exportación a formato Apache Parquet con compresión Snappy.
+    \item \textbf{Capa Analítica (Data Warehouse):} Carga de metadatos, estadísticas RGB y geometrías (\texttt{GEOGRAPHY}) en Google BigQuery para la ejecución del Análisis Exploratorio de Datos (EDA) y el almacenamiento de predicciones bitemporales.
+    \item \textbf{Capa de Modelado Profundo:} Entrenamiento y comparación de dos arquitecturas CNN (\texttt{ResNet50} y \texttt{EfficientNet-B0}) en PyTorch sobre GPU en Google Colab, evaluación estadística mediante la prueba de McNemar y generación de mapas de explicabilidad Grad-CAM.
+    \item \textbf{Capa Gold y Visualización Dual:} Vistas analíticas en BigQuery para calcular la matriz de transición territorial en hectáreas, consumidas directamente por Looker Studio (BI) y por una aplicación interactiva desarrollada en Streamlit.
+\end{itemize}
+
+% [PENDIENTE: Insertar diagrama obligatorio de arquitectura en figuras/arquitectura_pipeline.png]
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.95\linewidth]{figuras/arquitectura_pipeline.png}
+%     \caption{Arquitectura general del pipeline de Big Data en la nube para monitoreo satelital.}
+%     \label{fig:arquitectura}
+% \end{figure}
+
+% ==============================================================================
+% SECCIÓN 3: DATASET Y CARACTERÍSTICAS DEL VOLUMEN
+% ==============================================================================
+\section{3. Dataset y Características del Volumen}
+
+El proyecto integra dos fuentes de datos satelitales provenientes del mismo sensor óptico (\textbf{Sentinel-2}, resolución espacial de $10\text{ m/píxel}$), garantizando compatibilidad directa entre entrenamiento e inferencia real:
+
+\subsection{Conjunto de Entrenamiento y Evaluación (EuroSAT RGB)}
+Se empleó el conjunto de datos \textbf{EuroSAT RGB}, conformado por \textbf{27,000 imágenes} en formato JPEG de $64 \times 64$ píxeles en 3 canales (Rojo, Verde y Azul), distribuidas en 10 clases de uso de suelo (\texttt{AnnualCrop}, \texttt{Forest}, \texttt{HerbaceousVegetation}, \texttt{Highway}, \texttt{Industrial}, \texttt{Pasture}, \texttt{PermanentCrop}, \texttt{Residential}, \texttt{River} y \texttt{SeaLake}). En conjunto representan más de 331 millones de valores de píxel y un volumen aproximado de 90~MB comprimidos.
+
+\subsection{Escenas Satelitales Bitemporales de Tlaxcala (Sentinel-2 L2A)}
+Para validar la utilidad práctica del sistema, se descargaron dos capturas reales de la colección \texttt{sentinel-2-l2a} correspondientes a la misma ventana de temporada seca (febrero--abril) de los años \textbf{2018} ($T_1$) y \textbf{2025} ($T_2$) con nubosidad inferior al 5\%, sobre el polígono comprendido entre las longitudes $[-98.22^\circ, -97.98^\circ]$ y latitudes $[19.12^\circ, 19.33^\circ]$ ($\approx 587\text{ km}^2$).
+
+% [PENDIENTE: Insertar tabla resumen de volumen real procesado (archivos crudos, peso Parquet, número exacto de celdas válidas T1/T2 y resultados del EDA en BigQuery)]
+
+% ==============================================================================
+% SECCIÓN 4: PROCESAMIENTO Y ALMACENAMIENTO REALIZADO
+% ==============================================================================
+\section{4. Procesamiento Realizado y Justificación Tecnológica}
+
+\subsection{Justificación de Google BigQuery y Google Cloud Storage}
+A diferencia de un clúster local de Hadoop/HDFS que requiere administración manual de nodos, red y replicación, \textbf{Google BigQuery} ofrece una arquitectura distribuida \textit{serverless} que separa el almacenamiento (\textit{Colossus}) del motor de cómputo masivamente paralelo (\textit{Dremel}). Combinado con \textbf{Google Cloud Storage} como Data Lake para los archivos binarios de imagen y \textbf{Apache Parquet} como formato columnar intermedio, se garantiza alta velocidad en consultas SQL de agregación y análisis espacial (\texttt{GEOGRAPHY}), colaboración concurrente en la nube y reproducibilidad completa mediante scripts versionados.
+
+\subsection{Ingesta, Limpieza, Teselado y Carga a BigQuery}
+% [PENDIENTE: Documentar la ejecución real de 01_ingesta_gcs/ y 02_procesamiento_bq/, incluyendo verificación de integridad/MD5, calibración radiométrica 2018 vs 2025, reducción de peso a Parquet y fragmentos clave de Python y SQL ejecutados en BigQuery.]
+
+\subsection{Análisis Exploratorio de Datos (EDA) en BigQuery}
+% [PENDIENTE: Incluir consultas SQL ejecutadas sobre eurosat_metadata y tlaxcala_tiles, tabla de balance de clases y gráficas de distribución RGB y cobertura espacial.]
+
+% ==============================================================================
+% SECCIÓN 5: MODELO PREDICTIVO Y MÉTRICAS
+% ==============================================================================
+\section{5. Modelo Predictivo y Métricas}
+
+Para la clasificación de cobertura terrestre se implementó un protocolo experimental en PyTorch (\texttt{timm}) ejecutado con aceleración GPU en Google Colab, utilizando una partición estratificada fija ($70\%$ entrenamiento, $15\%$ validación y $15\%$ prueba; semilla 42) y \textit{Data Augmentation} espacial aplicado únicamente sobre el conjunto de entrenamiento.
+
+Se compararon dos arquitecturas preentrenadas mediante \textit{Transfer Learning} bajo condiciones idénticas: \textbf{ResNet50} ($\approx 25.6\text{ M}$ de parámetros) y \textbf{EfficientNet-B0} ($\approx 5.3\text{ M}$ de parámetros).
+
+% [PENDIENTE: Llenar tabla comparativa con los resultados reales de entrenamiento y prueba]
+\begin{table}[H]
+\centering
+\caption{Comparativa de desempeño en el conjunto de prueba de EuroSAT (4,050 imágenes).}
+\label{tab:comparativa_modelos}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Arquitectura} & \textbf{Accuracy} & \textbf{F1-macro} & \textbf{Parámetros} & \textbf{Tiempo (s)} & \textbf{Latencia (ms/img)} \\
+\midrule
+ResNet50        & -- & -- & $\approx 25.6\text{ M}$ & -- & -- \\
+EfficientNet-B0 & -- & -- & $\approx 5.3\text{ M}$  & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% [PENDIENTE: Agregar resultados de la prueba estadística de McNemar, matrices de confusión, análisis de métricas por clase y figuras de explicabilidad con Grad-CAM.]
+
+% ==============================================================================
+% SECCIÓN 6: RESULTADOS Y VISUALIZACIÓN
+% ==============================================================================
+\section{6. Resultados y Visualización}
+
+\subsection{Detección Bitemporal de Cambios en La Malinche -- Tlaxcala (2018 vs. 2025)}
+% [PENDIENTE: Presentar los resultados obtenidos de las vistas SQL de BigQuery (v_deteccion_cambios, v_matriz_transicion_hectareas y v_alertas_alta_confianza), reportando hectáreas transformadas por tipo de suelo y ejemplos visuales antes/después con Grad-CAM.]
+
+\subsection{Dashboard Ejecutivo en Looker Studio}
+% [PENDIENTE: Incluir capturas de las 3 páginas del tablero en Looker Studio conectado a BigQuery e interpretación de hallazgos.]
+
+\subsection{Aplicación Interactiva en Streamlit}
+% [PENDIENTE: Incluir capturas de la aplicación en Streamlit mostrando el deslizador visual 2018 vs. 2025, el mapa interactivo de cambios y el inspector de predicciones con Grad-CAM.]
+
+% ==============================================================================
+% SECCIÓN 7: CONCLUSIONES Y TRABAJO FUTURO
+% ==============================================================================
+\section{7. Conclusiones y Trabajo Futuro}
+
+% [PENDIENTE: Redactar conclusiones basadas en las métricas reales obtenidas, problemas técnicos resueltos durante el pipeline (calibración Sentinel-2, carga en BigQuery, entrenamiento GPU) y líneas de trabajo futuro como la incorporación de las 13 bandas multiespectrales para cálculo de NDVI/NDWI y segmentación semántica a nivel de píxel.]
+
+% ==============================================================================
+% REFERENCIAS
+% ==============================================================================
+\section{Referencias}
+\begin{itemize}
+    \item Helber, P., Bischke, B., Dengel, A., \& Borth, D. (2019). \textit{EuroSAT: A Novel Dataset and Deep Learning Benchmark for Land Use and Land Cover Classification}. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, 12(7), 2217--2226.
+    \item Google Cloud. (2025). \textit{BigQuery Documentation: Overview and Architecture}. \url{https://cloud.google.com/bigquery/docs}
+    \item Microsoft Planetary Computer. (2025). \textit{Sentinel-2 Level-2A STAC Collection}. \url{https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a}
+    \item Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., \& Batra, D. (2017). \textit{Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization}. Proceedings of the IEEE International Conference on Computer Vision (ICCV), 618--626.
+\end{itemize}
+
+\end{document}

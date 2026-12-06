@@ -1,0 +1,60 @@
+# ==============================================================================
+# Reglas estrictas de seguridad y exclusión — Big Data Tlaxcala (LULC)
+# Repositorio público: NUNCA versionar credenciales, secretos ni binarios pesados
+# ==============================================================================
+
+# --- Credenciales y secretos ---
+.env
+.env.*
+!.env.example
+credentials/
+*.json
+service_account*.json
+.streamlit/secrets.toml
+
+# --- Datos pesados, Data Lake local y artefactos binarios ---
+data/
+*.tif
+*.tiff
+*.jpg
+*.jpeg
+*.parquet
+*.zip
+*.pth
+*.pt
+*.ckpt
+*.png
+
+# --- Excepciones explícitas de activos visuales ligeros versionados ---
+!05_app_streamlit/assets/*.png
+!reporte/figuras/*.png
+!docs/*.png
+
+# --- Entornos virtuales y cachés de Python / Jupyter ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# --- Archivos temporales de compilación LaTeX ---
+reporte/*.aux
+reporte/*.bbl
+reporte/*.blg
+reporte/*.log
+reporte/*.out
+reporte/*.toc
+reporte/*.synctex.gz
+reporte/*.fdb_latexmk
+reporte/*.fls
+
+# --- Sistema operativo e IDEs ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

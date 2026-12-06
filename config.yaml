@@ -1,0 +1,105 @@
+# ==============================================================================
+# Configuración Global del Pipeline — Monitoreo Bitemporal LULC Tlaxcala
+# Arquitectura Medallón: Bronze -> Silver -> Gold
+# ==============================================================================
+
+project:
+  name: "landcover-tlaxcala-bigdata"
+  region_name: "La Malinche - Cinturon Urbano-Agricola de Tlaxcala"
+  seed: 42
+
+# ------------------------------------------------------------------------------
+# Rutas del Data Lake local (espejo de /BigData_Tlaxcala/ en Google Drive)
+# ------------------------------------------------------------------------------
+paths:
+  data_lake_root: "data/BigData_Tlaxcala"
+  bronze:
+    root: "data/BigData_Tlaxcala/raw"
+    eurosat_dir: "data/BigData_Tlaxcala/raw/eurosat_rgb"
+    eurosat_zip: "data/BigData_Tlaxcala/raw/eurosat_rgb/EuroSAT_RGB.zip"
+    sentinel2_dir: "data/BigData_Tlaxcala/raw/sentinel2_tlaxcala"
+    sentinel2_metadata: "data/BigData_Tlaxcala/raw/sentinel2_tlaxcala/metadata_escenas.json"
+    audit_report: "data/BigData_Tlaxcala/raw/bronze_audit_report.json"
+  silver:
+    root: "data/BigData_Tlaxcala/silver"
+    parquet_dir: "data/BigData_Tlaxcala/silver/parquet"
+    tiles_dir: "data/BigData_Tlaxcala/silver/tiles_tlaxcala"
+  gold:
+    root: "data/BigData_Tlaxcala/gold"
+    models_dir: "data/BigData_Tlaxcala/gold/models"
+    gradcam_dir: "data/BigData_Tlaxcala/gold/gradcam"
+
+# ------------------------------------------------------------------------------
+# Área de Interés (AOI) y Parámetros Geoespaciales
+# ------------------------------------------------------------------------------
+geospatial:
+  # Bounding box en WGS84 (EPSG:4326): [min_lon, min_lat, max_lon, max_lat]
+  aoi_bbox_wgs84: [-98.2200, 19.1200, -97.9800, 19.3300]
+  source_crs: "EPSG:4326"
+  target_crs: "EPSG:32614"        # UTM Zona 14N
+  pixel_resolution_m: 10
+  tile_size_px: 64                # 64 x 64 px = 640 m x 640 m = 40.96 ha
+  tile_area_hectares: 40.96
+  max_invalid_pixel_pct: 5.0
+
+# ------------------------------------------------------------------------------
+# Fuente A: EuroSAT RGB (27,000 imágenes, 10 clases)
+# ------------------------------------------------------------------------------
+eurosat:
+  expected_total_images: 27000
+  expected_image_size: [64, 64]
+  expected_channels: 3
+  expected_classes:
+    AnnualCrop: 3000
+    Forest: 3000
+    HerbaceousVegetation: 3000
+    Highway: 2500
+    Industrial: 2500
+    Pasture: 2000
+    PermanentCrop: 2500
+    Residential: 3000
+    River: 2500
+    SeaLake: 3000
+  download_urls:
+    - "https://zenodo.org/records/7711810/files/EuroSAT_RGB.zip?download=1"
+    - "https://huggingface.co/datasets/torchgeo/eurosat/resolve/main/EuroSAT.zip"
+    - "https://madm.dfki.de/files/sentinel/EuroSAT.zip"
+
+# ------------------------------------------------------------------------------
+# Fuente B: Sentinel-2 L2A (Microsoft Planetary Computer STAC)
+# ------------------------------------------------------------------------------
+sentinel2:
+  stac_url: "https://planetarycomputer.microsoft.com/api/stac/v1"
+  collection: "sentinel-2-l2a"
+  max_cloud_cover: 5.0
+  bands: ["B04", "B03", "B02", "SCL"]
+  periods:
+    "2018":
+      label: "T1_base_2018"
+      start_date: "2018-02-01"
+      end_date: "2018-04-30"
+    "2025":
+      label: "T2_actual_2025"
+      start_date: "2025-02-01"
+      end_date: "2025-04-30"
+
+# ------------------------------------------------------------------------------
+# Data Warehouse Analítico: Google BigQuery Sandbox
+# ------------------------------------------------------------------------------
+bigquery:
+  bq_dataset: "landcover_tlaxcala"
+  location: "US"
+  tables:
+    eurosat_metadata: "eurosat_metadata"
+    tlaxcala_tiles: "tlaxcala_tiles"
+    model_evaluation_metrics: "model_evaluation_metrics"
+    eurosat_test_predictions: "eurosat_test_predictions"
+    bitemporal_predictions: "bitemporal_predictions"
+
+# ------------------------------------------------------------------------------
+# Partición Experimental (Etapas 2 y 3)
+# ------------------------------------------------------------------------------
+splits:
+  train: 0.70
+  val: 0.15
+  test: 0.15
