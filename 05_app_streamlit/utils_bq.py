@@ -157,6 +157,36 @@ def resolve_asset_path(relative_path: str | None) -> Path | None:
     return None
 
 
+@st.cache_data(ttl=600, show_spinner="Consultando EDA y gobernanza del dataset en BigQuery...")
+def load_eda_classes() -> pd.DataFrame:
+    """Consulta la vista analítica `v_eda_clases` (balance, splits, MD5 y perfil RGB)."""
+    _, project_id, dataset_id, _ = get_bigquery_client()
+    sql = f"""
+    SELECT
+      label,
+      label_id,
+      total_imagenes,
+      n_train,
+      n_val,
+      n_test,
+      n_validas,
+      hashes_md5_unicos,
+      duplicados_md5_en_clase,
+      pct_dataset,
+      mean_r,
+      mean_g,
+      mean_b,
+      avg_std_r,
+      avg_std_g,
+      avg_std_b,
+      brightness_mean,
+      avg_file_size_bytes
+    FROM `{project_id}.{dataset_id}.v_eda_clases`
+    ORDER BY label_id
+    """
+    return _run_query_df(sql)
+
+
 @st.cache_data(ttl=600, show_spinner="Consultando métricas de evaluación CNN en BigQuery...")
 def load_model_evaluation_metrics() -> pd.DataFrame:
     """Consulta la tabla Gold `model_evaluation_metrics`."""

@@ -10,6 +10,8 @@ Pestañas:
   2. Inspector de Predicciones y Explicabilidad (Grad-CAM) — Parches, Grad-CAM y Top-3.
   3. Analítica Territorial y Desempeño de Modelos — Hectáreas, matriz de transición,
      comparativa ResNet50 vs. EfficientNet-B0 (McNemar) y descarga CSV de alertas.
+  4. EDA y Gobernanza del Dataset (BigQuery) — Auditoría `v_eda_clases`, splits 70/15/15,
+     perfil radiométrico medio RGB y tabla exportable a CSV.
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from utils_bq import (
     get_connection_metadata,
     load_change_detection,
     load_confusion_matrix,
+    load_eda_classes,
     load_high_confidence_alerts,
     load_model_evaluation_metrics,
     load_transition_matrix,
@@ -299,6 +302,45 @@ def build_folium_map(
     return fmap
 
 
+def apply_plotly_theme(fig: go.Figure, **layout_kwargs) -> go.Figure:
+    """
+    Aplica una paleta de alto contraste (tarjeta blanca con tipografía oscura #0F172A)
+    consistente tanto en tema claro como en tema oscuro de Streamlit (usando theme=None).
+    """
+    base_layout = dict(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(color="#0F172A", family="Segoe UI, DejaVu Sans, sans-serif", size=12),
+        title_font=dict(color="#0F172A", size=14),
+        hoverlabel=dict(bgcolor="#0F172A", font_color="#FFFFFF", font_size=12),
+        legend=dict(
+            font=dict(color="#0F172A", size=11),
+            title_font=dict(color="#0F172A", size=11),
+            bgcolor="rgba(255,255,255,0.92)",
+        ),
+    )
+    fig.update_layout(**base_layout)
+    fig.update_xaxes(
+        title_font=dict(color="#1E293B", size=12),
+        tickfont=dict(color="#1E293B", size=11),
+        gridcolor="#E2E8F0",
+        linecolor="#CBD5E1",
+        zerolinecolor="#CBD5E1",
+        automargin=True,
+    )
+    fig.update_yaxes(
+        title_font=dict(color="#1E293B", size=12),
+        tickfont=dict(color="#1E293B", size=11),
+        gridcolor="#E2E8F0",
+        linecolor="#CBD5E1",
+        zerolinecolor="#CBD5E1",
+        automargin=True,
+    )
+    if layout_kwargs:
+        fig.update_layout(**layout_kwargs)
+    return fig
+
+
 def plot_top3_probabilities(
     year: int,
     top1_lbl: str,
@@ -321,17 +363,28 @@ def plot_top3_probabilities(
             marker_color=["#CBD5E1", "#94A3B8", bar_color],
             text=[f"{p:.1f}%" for p in probs[::-1]],
             textposition="outside",
+            textfont=dict(color="#0F172A", size=11),
             cliponaxis=False,
         )
     )
-    fig.update_layout(
+    apply_plotly_theme(
+        fig,
         title=dict(text=f"Top-3 Softmax — {year}", font=dict(size=13, color="#0F172A")),
-        xaxis=dict(title="Probabilidad (%)", range=[0, 108], showgrid=True, gridcolor="#E2E8F0"),
-        yaxis=dict(title=""),
-        height=210,
-        margin=dict(l=10, r=35, t=36, b=28),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        xaxis=dict(
+            title="Probabilidad (%)",
+            range=[0, 118],
+            showgrid=True,
+            gridcolor="#E2E8F0",
+            tickfont=dict(color="#1E293B", size=11),
+            title_font=dict(color="#1E293B", size=11),
+        ),
+        yaxis=dict(
+            title="",
+            tickfont=dict(color="#0F172A", size=11),
+            automargin=True,
+        ),
+        height=225,
+        margin=dict(l=14, r=42, t=38, b=34),
     )
     return fig
 
@@ -394,6 +447,7 @@ with st.sidebar:
 
 try:
     conn_meta = get_connection_metadata()
+    df_eda = load_eda_classes()
     df_changes = load_change_detection()
     df_transitions = load_transition_matrix()
     df_alerts_80 = load_high_confidence_alerts()
@@ -459,11 +513,12 @@ st.markdown(
 # ==============================================================================
 # PESTAÑAS PRINCIPALES
 # ==============================================================================
-tab1, tab2, tab3 = st.tabs(
+tab1, tab2, tab3, tab4 = st.tabs(
     [
         "🗺️ 1. Comparador Antes y Después (2018 vs. 2025)",
         "🔍 2. Inspector de Predicciones y Grad-CAM",
         "📊 3. Analítica Territorial y Modelos CNN (BigQuery)",
+        "📈 4. EDA y Gobernanza del Dataset (BigQuery)",
     ]
 )
 
@@ -756,7 +811,7 @@ with tab2:
                     rec["top3_conf_2018"],
                     bar_color="#1D4ED8",
                 )
-                st.plotly_chart(fig_p18, width="stretch")
+                st.plotly_chart(fig_p18, width="stretch", theme=None)
 
             with col_2025:
                 st.markdown(f"#### 📅 Año Actual 2025 (T2) — `{rec['clase_2025']}`")
@@ -779,7 +834,7 @@ with tab2:
                     rec["top3_conf_2025"],
                     bar_color="#0F766E",
                 )
-                st.plotly_chart(fig_p25, width="stretch")
+                st.plotly_chart(fig_p25, width="stretch", theme=None)
 
 
 # ------------------------------------------------------------------------------
@@ -838,19 +893,41 @@ with tab3:
                 title=f"Superficie por Cobertura: 2018 vs. 2025 ({granularity})",
                 labels={"etiqueta": "", "hectareas": "Hectáreas (ha)", "anio": "Año"},
             )
-            fig_comp.update_layout(
-                height=390,
-                xaxis_tickangle=-25 if granularity != "4 Macro-categorías ecológicas" else 0,
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                plot_bgcolor="#FFFFFF",
+            max_ha_bar = float(df_long["hectareas"].max()) if len(df_long) else 1000.0
+            fig_comp.update_traces(
+                textposition="outside",
+                textfont=dict(color="#0F172A", size=10),
+                cliponaxis=False,
             )
-            st.plotly_chart(fig_comp, width="stretch")
+            apply_plotly_theme(
+                fig_comp,
+                height=410,
+                xaxis_tickangle=-28 if granularity != "4 Macro-categorías ecológicas" else 0,
+                yaxis=dict(range=[0, max_ha_bar * 1.18]),
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                    font=dict(color="#0F172A", size=11),
+                    title_font=dict(color="#0F172A", size=11),
+                ),
+                margin=dict(l=20, r=20, t=65, b=60),
+            )
+            st.plotly_chart(fig_comp, width="stretch", theme=None)
 
         with c_right:
             df_bal_sorted = df_bal.sort_values("delta_ha", ascending=True)
             colors_delta = [
                 "#16A34A" if v >= 0 else "#DC2626" for v in df_bal_sorted["delta_ha"]
             ]
+            min_d = float(df_bal_sorted["delta_ha"].min()) if len(df_bal_sorted) else -100.0
+            max_d = float(df_bal_sorted["delta_ha"].max()) if len(df_bal_sorted) else 100.0
+            span_d = max(abs(min_d), abs(max_d), 100.0)
+            x_low = min(min_d, 0.0) - span_d * 0.42
+            x_high = max(max_d, 0.0) + span_d * 0.42
+
             fig_delta = go.Figure(
                 go.Bar(
                     x=df_bal_sorted["delta_ha"],
@@ -859,19 +936,25 @@ with tab3:
                     marker_color=colors_delta,
                     text=[f"{v:+,.1f} ha" for v in df_bal_sorted["delta_ha"]],
                     textposition="outside",
+                    textfont=dict(color="#0F172A", size=11),
                     cliponaxis=False,
                 )
             )
-            fig_delta.add_vline(x=0, line_width=1.5, line_color="#334155")
-            fig_delta.update_layout(
+            fig_delta.add_vline(x=0, line_width=1.6, line_color="#334155")
+            apply_plotly_theme(
+                fig_delta,
                 title="Balance Neto Territorial (Δ ha = ha₂₀₂₅ − ha₂₀₁₈)",
-                xaxis_title="Cambio neto en hectáreas (ha)",
-                yaxis_title="",
-                height=390,
-                margin=dict(l=20, r=70, t=55, b=40),
-                plot_bgcolor="#FFFFFF",
+                xaxis=dict(
+                    title="Cambio neto en hectáreas (ha)",
+                    range=[x_low, x_high],
+                    showgrid=True,
+                    gridcolor="#E2E8F0",
+                ),
+                yaxis=dict(title="", automargin=True),
+                height=410,
+                margin=dict(l=25, r=35, t=60, b=45),
             )
-            st.plotly_chart(fig_delta, width="stretch")
+            st.plotly_chart(fig_delta, width="stretch", theme=None)
 
         # Matriz de transición en hectáreas
         st.markdown(f"#### Matriz de Transición Territorial en Hectáreas ({granularity})")
@@ -894,17 +977,22 @@ with tab3:
                     "<b>2025:</b> %{x}<br>"
                     "<b>Superficie:</b> %{z:,.2f} ha<extra></extra>"
                 ),
-                colorbar=dict(title="Hectáreas"),
+                colorbar=dict(
+                    title=dict(text="Hectáreas", font=dict(color="#0F172A")),
+                    tickfont=dict(color="#1E293B"),
+                ),
             )
         )
-        fig_hm.update_layout(
+        apply_plotly_theme(
+            fig_hm,
             xaxis_title="Cobertura Destino 2025 (T2)",
             yaxis_title="Cobertura Origen 2018 (T1)",
-            yaxis=dict(autorange="reversed"),
-            height=410 if len(x_labels) == 4 else 540,
-            margin=dict(l=20, r=20, t=25, b=40),
+            xaxis_tickangle=-25 if len(x_labels) > 4 else 0,
+            yaxis=dict(autorange="reversed", automargin=True),
+            height=420 if len(x_labels) == 4 else 560,
+            margin=dict(l=25, r=25, t=25, b=50),
         )
-        st.plotly_chart(fig_hm, width="stretch")
+        st.plotly_chart(fig_hm, width="stretch", theme=None)
 
     st.divider()
     st.markdown("### Desempeño Comparativo de Modelos CNN (`ResNet50` vs. `EfficientNet-B0`)")
@@ -956,14 +1044,24 @@ with tab3:
                 title="F1-Score por Clase en Conjunto de Prueba (4,050 imgs)",
                 labels={"class_name": "", "f1_pct": "F1-Score (%)", "model_name": "Arquitectura"},
             )
-            fig_f1.update_layout(
-                yaxis=dict(range=[94, 100.5]),
+            fig_f1.update_traces(cliponaxis=False)
+            apply_plotly_theme(
+                fig_f1,
+                yaxis=dict(range=[94, 100.8]),
                 xaxis_tickangle=-30,
-                height=440,
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                plot_bgcolor="#FFFFFF",
+                height=445,
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                    font=dict(color="#0F172A", size=11),
+                    title_font=dict(color="#0F172A", size=11),
+                ),
+                margin=dict(l=20, r=20, t=65, b=65),
             )
-            st.plotly_chart(fig_f1, width="stretch")
+            st.plotly_chart(fig_f1, width="stretch", theme=None)
 
     with mc2:
         if not df_cm.empty:
@@ -996,17 +1094,22 @@ with tab3:
                     zmin=0,
                     zmax=100,
                     hovertemplate="<b>Real:</b> %{y}<br><b>Pred:</b> %{x}<br><b>%:</b> %{z:.2f}%<extra></extra>",
+                    colorbar=dict(
+                        title=dict(text="% Fila", font=dict(color="#0F172A")),
+                        tickfont=dict(color="#1E293B"),
+                    ),
                 )
             )
-            fig_cm.update_layout(
+            apply_plotly_theme(
+                fig_cm,
                 xaxis_title="Clase Predicha",
                 yaxis_title="Clase Real",
                 xaxis_tickangle=-35,
-                yaxis=dict(autorange="reversed"),
-                height=390,
-                margin=dict(l=15, r=15, t=15, b=50),
+                yaxis=dict(autorange="reversed", automargin=True),
+                height=405,
+                margin=dict(l=20, r=20, t=20, b=55),
             )
-            st.plotly_chart(fig_cm, width="stretch")
+            st.plotly_chart(fig_cm, width="stretch", theme=None)
 
     st.divider()
     st.markdown("### Tabla Filtrable de Alertas y Cambios Estructurales Prioritarios")
@@ -1101,3 +1204,222 @@ with tab3:
         file_name="alertas_cambios_tlaxcala_2018_2025.csv",
         mime="text/csv",
     )
+
+
+# ------------------------------------------------------------------------------
+# PESTAÑA 4: EDA Y GOBERNANZA DEL DATASET (BIGQUERY `v_eda_clases`)
+# ------------------------------------------------------------------------------
+with tab4:
+    st.markdown("### EDA y Gobernanza del Dataset EuroSAT RGB (BigQuery `v_eda_clases`)")
+    st.caption(
+        "Auditoría en vivo sobre la capa Silver de Google BigQuery Sandbox "
+        "(`landcover_tlaxcala.v_eda_clases`): balance de clases, partición estratificada "
+        "70/15/15 (`seed = 42`), integridad de archivos, unicidad MD5 y perfil radiométrico RGB."
+    )
+
+    if df_eda.empty:
+        st.warning("La vista `v_eda_clases` no devolvió registros.")
+    else:
+        total_imgs = int(df_eda["total_imagenes"].sum())
+        n_classes = int(df_eda["label"].nunique())
+        total_valid = int(df_eda["n_validas"].sum())
+        pct_valid = (total_valid / total_imgs * 100.0) if total_imgs else 0.0
+        total_md5_dups = int(df_eda["duplicados_md5_en_clase"].sum())
+        total_md5_unique = int(df_eda["hashes_md5_unicos"].sum())
+        n_train_tot = int(df_eda["n_train"].sum())
+        n_val_tot = int(df_eda["n_val"].sum())
+        n_test_tot = int(df_eda["n_test"].sum())
+
+        e1, e2, e3, e4 = st.columns(4)
+        with e1:
+            render_kpi_card(
+                "Total Imágenes EuroSAT",
+                f"{total_imgs:,}",
+                f"Train: {n_train_tot:,} | Val: {n_val_tot:,} | Test: {n_test_tot:,}",
+                accent="#1E3A8A",
+            )
+        with e2:
+            render_kpi_card(
+                "Clases LULC Cubiertas",
+                f"{n_classes}",
+                "Rango: 2,000 a 3,000 imágenes por clase (64×64 px)",
+                accent="#0F766E",
+            )
+        with e3:
+            render_kpi_card(
+                "Duplicados MD5 en Clase",
+                f"{total_md5_dups:,}",
+                f"{total_md5_unique:,} firmas criptográficas MD5 únicas",
+                accent="#7C3AED",
+            )
+        with e4:
+            render_kpi_card(
+                "Integridad de Imágenes",
+                f"{pct_valid:.1f}%",
+                f"{total_valid:,} / {total_imgs:,} válidas (0 corruptas)",
+                accent="#16A34A",
+            )
+
+        eda_left, eda_right = st.columns(2)
+
+        with eda_left:
+            df_splits = df_eda.sort_values("total_imagenes", ascending=True).copy()
+            fig_splits = go.Figure()
+            fig_splits.add_trace(
+                go.Bar(
+                    name="Train (70%)",
+                    y=df_splits["label"],
+                    x=df_splits["n_train"],
+                    orientation="h",
+                    marker_color="#1D4ED8",
+                    hovertemplate="<b>%{y}</b><br>Train: %{x:,} imgs<extra></extra>",
+                )
+            )
+            fig_splits.add_trace(
+                go.Bar(
+                    name="Val (15%)",
+                    y=df_splits["label"],
+                    x=df_splits["n_val"],
+                    orientation="h",
+                    marker_color="#0D9488",
+                    hovertemplate="<b>%{y}</b><br>Val: %{x:,} imgs<extra></extra>",
+                )
+            )
+            fig_splits.add_trace(
+                go.Bar(
+                    name="Test (15%)",
+                    y=df_splits["label"],
+                    x=df_splits["n_test"],
+                    orientation="h",
+                    marker_color="#F59E0B",
+                    text=[f" {int(t):,}" for t in df_splits["total_imagenes"]],
+                    textposition="outside",
+                    textfont=dict(color="#0F172A", size=11),
+                    cliponaxis=False,
+                    hovertemplate="<b>%{y}</b><br>Test: %{x:,} imgs<extra></extra>",
+                )
+            )
+            max_cls_tot = int(df_splits["total_imagenes"].max()) if len(df_splits) else 3000
+            apply_plotly_theme(
+                fig_splits,
+                barmode="stack",
+                title="Partición Estratificada (Train / Val / Test) por Clase",
+                xaxis=dict(title="Número de imágenes", range=[0, max_cls_tot * 1.18]),
+                yaxis=dict(title="", automargin=True),
+                height=440,
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                    font=dict(color="#0F172A", size=11),
+                ),
+                margin=dict(l=20, r=35, t=65, b=45),
+            )
+            st.plotly_chart(fig_splits, width="stretch", theme=None)
+
+        with eda_right:
+            df_rgb = df_eda.sort_values("brightness_mean", ascending=False).copy()
+            fig_rgb = go.Figure()
+            fig_rgb.add_trace(
+                go.Bar(
+                    name="Canal R (Rojo)",
+                    x=df_rgb["label"],
+                    y=df_rgb["mean_r"],
+                    marker_color="#DC2626",
+                    hovertemplate="<b>%{x}</b><br>Media R: %{y:.2f}<extra></extra>",
+                )
+            )
+            fig_rgb.add_trace(
+                go.Bar(
+                    name="Canal G (Verde)",
+                    x=df_rgb["label"],
+                    y=df_rgb["mean_g"],
+                    marker_color="#16A34A",
+                    hovertemplate="<b>%{x}</b><br>Media G: %{y:.2f}<extra></extra>",
+                )
+            )
+            fig_rgb.add_trace(
+                go.Bar(
+                    name="Canal B (Azul)",
+                    x=df_rgb["label"],
+                    y=df_rgb["mean_b"],
+                    marker_color="#2563EB",
+                    hovertemplate="<b>%{x}</b><br>Media B: %{y:.2f}<extra></extra>",
+                )
+            )
+            max_rgb = float(df_rgb[["mean_r", "mean_g", "mean_b"]].max().max()) if len(df_rgb) else 160.0
+            apply_plotly_theme(
+                fig_rgb,
+                barmode="group",
+                title="Perfil Radiométrico Medio RGB por Clase (0–255)",
+                xaxis=dict(title="", tickangle=-30, automargin=True),
+                yaxis=dict(title="Intensidad media RGB (uint8)", range=[0, max(165.0, max_rgb * 1.18)]),
+                height=440,
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                    font=dict(color="#0F172A", size=11),
+                ),
+                margin=dict(l=20, r=20, t=65, b=65),
+            )
+            st.plotly_chart(fig_rgb, width="stretch", theme=None)
+
+        st.markdown("#### Tabla Resumen de Gobernanza y Estadísticas Radiométricas (`v_eda_clases`)")
+        df_eda_display = df_eda[
+            [
+                "label_id",
+                "label",
+                "total_imagenes",
+                "pct_dataset",
+                "n_train",
+                "n_val",
+                "n_test",
+                "n_validas",
+                "hashes_md5_unicos",
+                "duplicados_md5_en_clase",
+                "mean_r",
+                "mean_g",
+                "mean_b",
+                "avg_std_r",
+                "avg_std_g",
+                "avg_std_b",
+                "brightness_mean",
+                "avg_file_size_bytes",
+            ]
+        ].rename(
+            columns={
+                "label_id": "ID",
+                "label": "Clase EuroSAT",
+                "total_imagenes": "Total",
+                "pct_dataset": "% Dataset",
+                "n_train": "Train",
+                "n_val": "Val",
+                "n_test": "Test",
+                "n_validas": "Válidas",
+                "hashes_md5_unicos": "MD5 Únicos",
+                "duplicados_md5_en_clase": "Dup. MD5",
+                "mean_r": "Media R",
+                "mean_g": "Media G",
+                "mean_b": "Media B",
+                "avg_std_r": "Std R",
+                "avg_std_g": "Std G",
+                "avg_std_b": "Std B",
+                "brightness_mean": "Brillo Medio",
+                "avg_file_size_bytes": "Peso Medio (B)",
+            }
+        )
+        st.dataframe(df_eda_display, width="stretch", hide_index=True)
+
+        csv_eda_bytes = df_eda.to_csv(index=False).encode("utf-8-sig")
+        st.download_button(
+            label=f"⬇️ Exportar resumen EDA y gobernanza a CSV ({len(df_eda)} clases)",
+            data=csv_eda_bytes,
+            file_name="eda_gobernanza_eurosat_bigquery.csv",
+            mime="text/csv",
+            key="download_eda_csv",
+        )

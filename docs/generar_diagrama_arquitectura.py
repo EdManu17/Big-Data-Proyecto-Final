@@ -2,8 +2,8 @@
 Generador del Diagrama Formal de Arquitectura del Sistema (300 DPI).
 
 Crea una visualización limpia y moderna de la Arquitectura Medallón (Bronze -> Silver ->
-Data Warehouse -> Deep Learning GPU -> Gold & Visualización Dual) implementada en el
-proyecto de Monitoreo Bitemporal LULC en Tlaxcala (2018 vs. 2025).
+Data Warehouse -> Deep Learning GPU -> Gold & Visualización BI y Geoespacial Unificada
+en Python) implementada en el proyecto de Monitoreo Bitemporal LULC en Tlaxcala (2018 vs. 2025).
 
 Salidas:
   - docs/arquitectura_pipeline.png
@@ -245,7 +245,7 @@ def generate_architecture_diagram() -> None:
     ax.text(
         0.50,
         0.946,
-        "Pipeline reproducible de costo $0: Data Lake (Google Drive)  •  Apache Parquet (Snappy)  •  Google BigQuery Sandbox  •  PyTorch GPU (Colab)  •  Visualización Dual",
+        "Pipeline reproducible de costo $0: Data Lake (Google Drive)  •  Apache Parquet (Snappy)  •  Google BigQuery Sandbox  •  PyTorch GPU (Colab)  •  BI & Geoespacial en Python",
         ha="center",
         va="center",
         fontsize=9.3,
@@ -573,7 +573,7 @@ def generate_architecture_diagram() -> None:
     )
 
     # =========================================================================
-    # CAPA 5: GOLD & VISUALIZACIÓN DUAL
+    # CAPA 5: GOLD & VISUALIZACIÓN BI Y GEOESPACIAL UNIFICADA EN PYTHON
     # =========================================================================
     y5, h5 = 0.044, 0.150
     draw_layer_band(
@@ -582,7 +582,7 @@ def generate_architecture_diagram() -> None:
         y5,
         band_w,
         h5,
-        "CAPA 5\nGOLD &\nVISUALIZ.\nDUAL",
+        "CAPA 5\nGOLD &\nBI / APP\nPYTHON",
         band_bg="#ECFDF5",
         band_border="#059669",
         badge_bg="#047857",
@@ -594,55 +594,55 @@ def generate_architecture_diagram() -> None:
         y5 + 0.016,
         0.340,
         h5 - 0.032,
-        "Capa Gold en BigQuery (Tablas + 4 Vistas SQL)",
+        "Capa Gold en BigQuery (Tablas + 5 Vistas SQL)",
         [
             "• Tablas: model_evaluation_metrics, eurosat_test_predictions,",
             "  bitemporal_predictions (10 clases + 4 macro-categorías)",
-            "• Vistas: v_matriz_confusion, v_deteccion_cambios,",
+            "• Vistas: v_eda_clases, v_matriz_confusion, v_deteccion_cambios,",
             "  v_matriz_transicion_hectareas, v_alertas_alta_confianza",
         ],
         facecolor="#FEF9C3",
         edgecolor="#CA8A04",
         header_fill="#A16207",
-        body_size=7.9,
+        body_size=7.8,
     )
 
     draw_box(
         ax,
         content_x0 + 0.365,
         y5 + 0.016,
-        0.225,
+        0.228,
         h5 - 0.032,
-        "Looker Studio (BI en Vivo)",
+        "Tableros Ejecutivos BI (Python)",
         [
-            "• Conector nativo BigQuery",
-            "• Pág. 1: EDA y gobernanza",
-            "• Pág. 2: CNNs y confusión",
-            "• Pág. 3: Transiciones (ha)",
+            "• Consultas en vivo a BigQuery",
+            "• Panel 1: EDA y gobernanza",
+            "• Panel 2: CNNs y confusión",
+            "• Panel 3: Monitoreo Tlaxcala (300 DPI)",
         ],
         facecolor="#FFFFFF",
         edgecolor="#059669",
         header_fill="#047857",
-        body_size=8.0,
+        body_size=7.8,
     )
 
     draw_box(
         ax,
-        content_x0 + 0.612,
+        content_x0 + 0.614,
         y5 + 0.016,
-        0.234,
+        0.232,
         h5 - 0.032,
         "App Web Streamlit (< 1 GB RAM)",
         [
-            "• Comparador 2018 vs. 2025",
-            "• Mapa interactivo Folium",
+            "• Comparador 2018 vs. 2025 + Folium",
             "• Inspector Grad-CAM + Top-3",
-            "• Analítica Plotly + CSV en vivo",
+            "• Analítica territorial y CNNs (Plotly)",
+            "• Pestaña EDA y gobernanza (CSV)",
         ],
         facecolor="#FFFFFF",
         edgecolor="#059669",
         header_fill="#0F766E",
-        body_size=8.0,
+        body_size=7.8,
     )
 
     # Flechas Colab -> Gold y Gold -> Dual Viz

@@ -26,7 +26,7 @@ El monitoreo del uso y cobertura del suelo (*Land Use and Land Cover*, LULC) es 
 Inspeccionar manualmente miles de hectáreas mediante fotointerpretación satelital es un proceso lento, costoso y difícil de replicar de manera sistemática. Por otra parte, los archivos satelitales multitemporales y los conjuntos de entrenamiento de teledetección implican decenas de miles de imágenes, metadatos espaciales y métricas radiométricas que superan un flujo artesanal en hojas de cálculo o scripts aislados. Se requiere una canalización (*pipeline*) de Big Data reproducible, escalable y desacoplada que integre almacenamiento de archivos crudos en la nube, analítica tabular/geoespacial, clasificación profunda por visión artificial y visualización ejecutiva e interactiva.
 
 ### 2.2 Objetivo general
-Diseñar, implementar y documentar un pipeline integral de Big Data en la nube que automatice la ingesta, procesamiento, almacenamiento columnar, análisis exploratorio, clasificación mediante Redes Neuronales Convolucionales (CNN), detección bitemporal de cambios de cobertura de suelo (2018 vs. 2025) y visualización dual de resultados sobre la región La Malinche – cinturón urbano-agrícola de Tlaxcala.
+Diseñar, implementar y documentar un pipeline integral de Big Data en la nube que automatice la ingesta, procesamiento, almacenamiento columnar, análisis exploratorio, clasificación mediante Redes Neuronales Convolucionales (CNN), detección bitemporal de cambios de cobertura de suelo (2018 vs. 2025) y visualización BI y geoespacial unificada en Python sobre la región La Malinche – cinturón urbano-agrícola de Tlaxcala.
 
 ### 2.3 Objetivos específicos
 1. **Ingesta y Data Lake en la nube (costo $0):** Automatizar la descarga y validación de integridad del conjunto de datos etiquetado **EuroSAT RGB** (27,000 imágenes Sentinel-2) y de dos escenas satelitales reales de **Sentinel-2 L2A** correspondientes a temporada seca de **2018** ($T_1$) y **2025** ($T_2$) sobre Tlaxcala, organizándolos en un **Data Lake compartido en Google Drive** (montado directamente en Google Colab).
@@ -34,7 +34,7 @@ Diseñar, implementar y documentar un pipeline integral de Big Data en la nube q
 3. **Almacenamiento analítico y EDA:** Cargar los archivos Parquet directamente en **Google BigQuery Sandbox** utilizando tablas clusterizadas y soporte geoespacial (`GEOGRAPHY`), ejecutando consultas SQL para el Análisis Exploratorio de Datos (EDA).
 4. **Modelado predictivo comparativo y explicabilidad:** Entrenar y comparar bajo un mismo protocolo experimental dos arquitecturas CNN mediante *Transfer Learning* en **PyTorch** sobre GPU en **Google Colab** (**ResNet50** vs. **EfficientNet-B0**), evaluar su significancia estadística mediante la **prueba de McNemar** y generar mapas de explicabilidad visual con **Grad-CAM**.
 5. **Inferencia bitemporal y analítica de cambios (con mitigación de *Domain Shift*):** Aplicar el modelo CNN ganador sobre los mismos cuadrantes exactos en 2018 y 2025, almacenar las predicciones en BigQuery y calcular mediante vistas SQL tanto la **matriz de transición detallada (10 clases)** como una **matriz robusta en 4 macro-categorías ecológicas** en hectáreas, junto con alertas de cambio de alta confianza.
-6. **Visualización dual:** Conectar **Looker Studio** en vivo a BigQuery para el tablero ejecutivo de BI y desarrollar una aplicación web ligera e interactiva en **Streamlit** que consuma consultas en vivo de BigQuery y activos visuales/Grad-CAM precalculados para comparar el "antes y después" (2018 vs. 2025) y explorar el mapa de cambios.
+6. **Visualización BI y Geoespacial Unificada en Python:** Conectar en vivo a BigQuery Sandbox una capa 100% reproducible por código en Python compuesta por **3 tableros ejecutivos BI en alta resolución (300 DPI)** generados automáticamente desde las vistas SQL y una aplicación web ligera e interactiva de **4 pestañas en Streamlit** que consuma consultas en vivo de BigQuery y activos visuales/Grad-CAM precalculados para comparar el "antes y después" (2018 vs. 2025), explorar el mapa de cambios y auditar el EDA del dataset.
 
 ---
 
@@ -60,9 +60,9 @@ BigQuery es un motor analítico de datos estructurados y no está diseñado para
 
 La comparación entre **ResNet50** (~25.6 millones de parámetros, arquitectura residual clásica) y **EfficientNet-B0** (~5.3 millones de parámetros, arquitectura moderna de escalado compuesto) aporta rigor experimental: permite evaluar con métricas cuantitativas y la prueba estadística de **McNemar** el equilibrio real entre exactitud (`F1-macro`), costo computacional (tiempo de entrenamiento y latencia de inferencia por lote) y tamaño del modelo antes de elegir el modelo en producción.
 
-### 3.4 Justificación de la visualización dual (Looker Studio + Streamlit)
-- **Looker Studio** (conectado de forma nativa a BigQuery) cubre la capa de **Business Intelligence (BI)**: gráficas agregadas del EDA, comparativa de métricas de modelos, distribución de clases y matriz de transición territorial en hectáreas sin archivos intermedios.
-- **Streamlit** cubre la capa de **interacción geoespacial y visual de Deep Learning**, que una herramienta BI tabular no puede ofrecer: comparador deslizable (*before/after*) de imágenes satelitales 2018 vs. 2025, mapa interactivo por celda de cuadrícula, filtros de confianza e inspector de parches con mapas de calor Grad-CAM. Para garantizar estabilidad y velocidad en despliegue web gratuito (límite de 1 GB de RAM en Streamlit Community Cloud), los mapas Grad-CAM y mosaicos RGB se **precalculan en Colab** y se sirven como activos PNG ligeros, dejando la inferencia en vivo con PyTorch como modo opcional exclusivo para ejecución local.
+### 3.4 Justificación de la visualización BI y geoespacial unificada en Python (Streamlit + Tableros Ejecutivos BI)
+- **Tableros Ejecutivos BI en Python (`05_app_streamlit/generar_tableros_bi_bq.py`, conectados en vivo a BigQuery Sandbox):** Reemplazan herramientas externas manuales (como Looker Studio) por una capa de **Business Intelligence (BI) 100% reproducible por código** (`matplotlib`/`seaborn` a 300 DPI) que consulta en vivo `v_eda_clases`, `model_evaluation_metrics`, `v_matriz_confusion` y `v_deteccion_cambios` (siempre con `create_bqstorage_client=False`), generando paneles ejecutivos con tarjetas KPI, gráficas de gobernanza, comparativa CNN y monitoreo espacial sin archivos intermedios manuales.
+- **Aplicación Web Interactiva en Streamlit (`05_app_streamlit/app.py`, 4 pestañas):** Unifica la analítica BI interactiva (`Plotly`) con la **interacción geoespacial y explicabilidad visual de Deep Learning**: comparador deslizable (*before/after*) de imágenes satelitales 2018 vs. 2025, mapa interactivo por celda de cuadrícula (`Folium`), inspector de parches con mapas de calor Grad-CAM y pestaña en vivo de EDA/gobernanza (`v_eda_clases`) con exportación a CSV. Para garantizar estabilidad y velocidad en despliegue web gratuito (límite de 1 GB de RAM en Streamlit Community Cloud), los mapas Grad-CAM y mosaicos RGB se **precalculan en Colab** y se sirven como activos PNG ligeros (< 15 MB).
 
 ---
 
@@ -112,15 +112,16 @@ El pipeline sigue una **Arquitectura Medallón (Bronze → Silver → Gold)** to
                                        |
                                        v
 +======================================================================================+
-|                        CAPA 5: CAPA GOLD Y VISUALIZACIÓN DUAL                        |
+|           CAPA 5: CAPA GOLD Y VISUALIZACIÓN BI Y GEOESPACIAL EN PYTHON               |
 |  BigQuery Gold: model_evaluation_metrics | eurosat_test_predictions |                |
-|                 bitemporal_predictions | Vistas SQL (10 clases + 4 macro-categorías) |
+|                 bitemporal_predictions | 5 Vistas SQL (EDA + 10 clases + 4 macros)   |
 |                     /                                       \                        |
 |                    v                                         v                       |
-|        [Looker Studio (BI en vivo)]            [App Web Streamlit Interactiva]       |
-|        - EDA y salud del dataset               - Deslizador visual 2018 vs. 2025     |
-|        - Comparativa ResNet50 vs EffNet        - Mapa interactivo de cambios (Folium)|
-|        - Hectáreas y macro-categorías          - Inspector Grad-CAM precalculado     |
+|      [Tableros Ejecutivos BI (Python)]         [App Web Streamlit (4 Pestañas)]      |
+|      - Consultas en vivo a BigQuery            - Deslizador visual 2018 vs. 2025     |
+|      - Panel 1: EDA y gobernanza               - Mapa interactivo de cambios (Folium)|
+|      - Panel 2: CNNs y confusión               - Inspector Grad-CAM + Top-3          |
+|      - Panel 3: Monitoreo Tlaxcala (300 DPI)   - Analítica Plotly, EDA y CSV en vivo |
 +======================================================================================+
 ```
 
@@ -317,24 +318,25 @@ Dado que EuroSAT fue etiquetado con escenas europeas y se aplica en inferencia s
 
 ---
 
-## 9. Capa de Visualización Dual
+## 9. Capa de Visualización BI y Geoespacial Unificada en Python
 
-### 9.1 Dashboard Ejecutivo en Looker Studio (conectado directamente a BigQuery)
-Se construirá un informe de 3 páginas en Looker Studio usando el conector nativo de BigQuery (sin archivos CSV estáticos):
-- **Página 1 — EDA y Gobernanza del Dataset:** Tarjetas KPI (27,000 imágenes EuroSAT, 0 corruptas, celdas válidas de Tlaxcala, hectáreas monitoreadas), distribución de clases, medias RGB por tipo de suelo y validación de particiones `train/val/test`.
-- **Página 2 — Evaluación y Comparativa de Modelos CNN:** Tabla comparativa ResNet50 vs. EfficientNet-B0 (Accuracy, F1-macro, tiempo, latencia, parámetros, p-valor de McNemar), gráfico de barras de F1 por clase y mapa de calor de la matriz de confusión.
-- **Página 3 — Monitoreo Territorial La Malinche – Tlaxcala (2018 vs. 2025):** Comparativa de cobertura 2018 vs. 2025 en hectáreas (con selector de vista por 10 clases o 4 macro-categorías ecológicas), tabla dinámica de la matriz de transición, tarjetas de pérdida forestal y expansión urbana, mapa geográfico de puntos de cambio y filtro interactivo por umbral de confianza y categoría de cambio.
+### 9.1 Paneles Ejecutivos BI en Alta Resolución (`05_app_streamlit/generar_tableros_bi_bq.py`)
+Se construye un generador reproducible en Python (`matplotlib`/`seaborn`, 300 DPI) conectado en vivo a Google BigQuery Sandbox (`create_bqstorage_client=False`, sin archivos CSV manuales ni dependencia de herramientas externas) que produce 3 tableros ejecutivos multipanel guardados en `reporte/figuras/` y `docs/`:
+- **Panel BI 1 — EDA y Gobernanza del Dataset (`bi_panel1_eda_gobernanza.png`, fuente `v_eda_clases`):** Tarjetas KPI (`27,000` imágenes, `10` clases, `0` duplicados MD5, `100%` integridad), barras apiladas de partición estratificada (`train/val/test`) por clase y perfil espectral medio RGB con referencia radiométrica de Tlaxcala L2A para anticipar el *domain shift*.
+- **Panel BI 2 — Evaluación y Comparativa de Modelos CNN (`bi_panel2_evaluacion_cnn.png`, fuentes `model_evaluation_metrics` y `v_matriz_confusion`):** Tarjetas KPI comparando `EfficientNet-B0` vs. `ResNet50` (Accuracy, parámetros, tamaño en disco, prueba de McNemar), gráfica de barras agrupadas de `f1_score` por clase y mapa de calor de la matriz de confusión normalizada (`pct_fila`) del modelo ganador.
+- **Panel BI 3 — Monitoreo Territorial La Malinche – Tlaxcala (`bi_panel3_monitoreo_tlaxcala.png`, fuente `v_deteccion_cambios`):** Tarjetas KPI (`1,401` celdas, `57,384.96 ha`, `327` cambios macro, confianza conjunta media `0.441`), distribución espacial georreferenciada por categoría de cambio, matriz de transición $4 \times 4$ en hectáreas e histograma de confianza conjunta con umbral `0.80` evidenciando el hallazgo de *domain shift*.
 
 ### 9.2 Aplicación Web Interactiva en Streamlit (`05_app_streamlit/app.py`)
-Aplicación ligera y rápida conectada en vivo a BigQuery Sandbox y a los activos visuales precalculados en `05_app_streamlit/assets/` (garantizando consumo mínimo de RAM y despliegue estable en Streamlit Community Cloud), organizada en 3 pestañas:
+Aplicación ligera y rápida conectada en vivo a BigQuery Sandbox y a los activos visuales precalculados en `05_app_streamlit/assets/` (garantizando consumo mínimo de RAM y despliegue estable en Streamlit Community Cloud), organizada en **4 pestañas**:
 1. **Comparador Antes y Después (2018 vs. 2025):**
    - Visualizador deslizable (*image comparison slider*) del mosaico completo RGB de la región La Malinche – Tlaxcala en 2018 frente a 2025.
    - Mapa interactivo con `Folium` alimentado desde BigQuery mostrando las celdas coloreadas por cobertura en 2018, en 2025 o resaltando únicamente las celdas con cambio macro-ecológico detectado, con *pop-up* interactivo por celda (`tile_id`, clase/macro-clase 2018, clase/macro-clase 2025, confianza y categoría de cambio).
 2. **Inspector de Predicciones y Explicabilidad (Grad-CAM):**
    - Selector de celdas de Tlaxcala (filtrables por categoría de cambio y confianza) que despliega instantáneamente los activos precalculados lado a lado: parche 2018 + mapa Grad-CAM 2018 vs. parche 2025 + mapa Grad-CAM 2025, junto con sus barras de probabilidad *Top-3* obtenidas desde BigQuery.
-   - *(Extra opcional en modo local)*: Si el entorno local detecta los pesos `.pth` y PyTorch instalados, habilita un bloque interactivo para subir cualquier imagen satelital y ejecutar inferencia + Grad-CAM en vivo; en la nube se desactiva automáticamente para respetar el límite de memoria.
-3. **Analítica Territorial en Vivo (BigQuery):**
-   - Consulta en vivo a las vistas `v_matriz_transicion_hectareas` y `v_alertas_alta_confianza` con selector de granularidad (10 clases vs. 4 macro-categorías), filtros dinámicos por umbral de confianza y opción de descarga de tabla resumen en CSV.
+3. **Analítica Territorial y Desempeño de Modelos (BigQuery):**
+   - Consulta en vivo a `v_deteccion_cambios`, `v_matriz_transicion_hectareas`, `v_alertas_alta_confianza`, `model_evaluation_metrics` y `v_matriz_confusion` con selector de granularidad (10 clases vs. 4 macro-categorías), balance neto en hectáreas, comparativa ResNet50 vs. EfficientNet-B0 (McNemar) y exportación de tabla de alertas a CSV.
+4. **EDA y Gobernanza del Dataset (BigQuery):**
+   - Consulta en vivo a `v_eda_clases` con tarjetas KPI de integridad (`27,000` imágenes, `10` clases, `0` duplicados MD5, `100%` válidas), barras apiladas de partición `train/val/test`, perfil radiométrico medio RGB por clase y tabla resumen exportable a CSV.
 
 ---
 
@@ -372,8 +374,9 @@ Big-Data-Proyecto-Final/
 │   └── export_visual_assets.py        # Generación de mosaicos RGB y figuras HD para Streamlit/reporte
 │
 ├── 05_app_streamlit/
-│   ├── app.py                         # Aplicación web interactiva ligera (3 pestañas)
+│   ├── app.py                         # Aplicación web interactiva ligera (4 pestañas)
 │   ├── utils_bq.py                    # Cliente y consultas cacheadas a BigQuery Sandbox
+│   ├── generar_tableros_bi_bq.py      # Generador reproducible de 3 paneles BI (300 DPI)
 │   └── assets/                        # Mosaicos RGB web y PNGs precalculados de Grad-CAM (<15 MB)
 │
 ├── docs/
@@ -405,7 +408,7 @@ DATA_LAKE_DIR=./data/BigData_Tlaxcala
 3. **Etapa 2 (Procesamiento y EDA):** Ejecutar scripts en `02_procesamiento_bq/` para generar los archivos Parquet, cargar `eurosat_metadata` y `tlaxcala_tiles` directamente en BigQuery Sandbox (`load_table_from_file`) y ejecutar `01_eda_queries.sql`.
 4. **Etapa 3 (Modelado CNN):** Ejecutar `03_entrenamiento_colab/train_compare_cnns.ipynb` en Google Colab con GPU (montando Drive y descomprimiendo `EuroSAT_RGB.zip` en `/content/`); registrar métricas, matriz de confusión, prueba de McNemar y cargar las tablas Gold en BigQuery Sandbox.
 5. **Etapa 4 (Inferencia bitemporal y precalculo visual):** Ejecutar `04_inferencia_cambios/run_bitemporal_inference.ipynb`, subir `bitemporal_predictions` a BigQuery Sandbox, ejecutar `02_gold_views.sql` y exportar los activos PNG ligeros a `05_app_streamlit/assets/`.
-6. **Etapa 5 (Visualización):** Montar el dashboard de 3 páginas en Looker Studio conectado a BigQuery Sandbox y desplegar/ejecutar `05_app_streamlit/app.py`.
+6. **Etapa 5 (Visualización BI y Geoespacial):** Ejecutar `05_app_streamlit/generar_tableros_bi_bq.py` para generar los 3 paneles ejecutivos BI en vivo desde BigQuery Sandbox y desplegar/ejecutar `05_app_streamlit/app.py` (4 pestañas).
 7. **Etapa 6 (Documentación y Video):** Consolidar figuras, métricas, análisis de *domain shift* y capturas en `reporte/reporte.tex`, compilar el informe PDF, pulir `README.md` y grabar el video explicativo de 10 minutos.
 
 ---
@@ -416,9 +419,9 @@ DATA_LAKE_DIR=./data/BigData_Tlaxcala
 | :--- | :--- | :--- |
 | **1. Ingesta y procesamiento inicial** | Descarga automatizada de EuroSAT RGB + Sentinel-2 L2A (STAC API), validación de integridad, calibración radiométrica, teselado $64 \times 64$ y exportación a Parquet. | Scripts en `01_ingesta_datalake/` y `02_procesamiento_bq/`, Data Lake (Bronze/Silver). |
 | **2. Almacenamiento Big Data** | Data Lake compartido en Google Drive + **Google BigQuery Sandbox** (Data Warehouse columnar *serverless* con tablas clusterizadas y tipo `GEOGRAPHY`), justificado frente a Hadoop/Spark. | Tablas y vistas SQL en `landcover_tlaxcala` (`02_procesamiento_bq/sql/`). |
-| **3. Análisis exploratorio (EDA)** | Consultas SQL en BigQuery sobre balance de clases, estadísticas RGB, integridad, duplicados y cobertura espacial de Tlaxcala. | `01_eda_queries.sql`, gráficos en el reporte y Página 1 de Looker Studio. |
+| **3. Análisis exploratorio (EDA)** | Consultas SQL en BigQuery sobre balance de clases, estadísticas RGB, integridad, duplicados y cobertura espacial de Tlaxcala. | `01_eda_queries.sql`, Panel BI 1 (`bi_panel1_eda_gobernanza.png`) y Pestaña 4 en Streamlit. |
 | **4. Modelo predictivo y métricas** | Comparativa en PyTorch (Colab GPU) de `ResNet50` vs. `EfficientNet-B0`, métricas globales y por clase, matriz de confusión, prueba de McNemar, análisis de *domain shift* y Grad-CAM. | `03_entrenamiento_colab/`, tabla `model_evaluation_metrics` y `04_inferencia_cambios/`. |
-| **5. Visualización o dashboard final** | Dashboard ejecutivo en Looker Studio conectado en vivo a BigQuery + App web ligera en Streamlit (comparador 2018 vs. 2025, mapa de cambios e inspector Grad-CAM precalculado). | Enlace/capturas de Looker Studio y código funcional en `05_app_streamlit/`. |
+| **5. Visualización o dashboard final** | Capa BI y Geoespacial Unificada en Python conectada en vivo a BigQuery Sandbox: 3 paneles ejecutivos BI (300 DPI) + App web interactiva en Streamlit de 4 pestañas (comparador 2018 vs. 2025, mapa Folium, Grad-CAM, analítica y EDA). | Paneles `bi_panel1..3` en `reporte/figuras/` y `docs/`, y código funcional en `05_app_streamlit/`. |
 | **A) Informe técnico** | Documento en LaTeX con plantilla institucional UPIIT-IPN cubriendo las 7 secciones obligatorias + diagrama de arquitectura. | `reporte/reporte.tex` y PDF compilado. |
 | **B) Repositorio en GitHub** | Carpetas numeradas y limpias, `README.md` reproducible, scripts de ingesta y `.gitignore` seguro. | `https://github.com/EdManu17/Big-Data-Proyecto-Final`. |
-| **C) Video corto (10 min)** | Recorrido técnico del pipeline completo, comparativa de CNNs, demo en vivo de Looker Studio y Streamlit. | Enlace de video entregado. |
+| **C) Video corto (10 min)** | Recorrido técnico del pipeline completo, comparativa de CNNs, demo en vivo de la capa BI en Python y la App Web Streamlit. | Enlace de video entregado. |
