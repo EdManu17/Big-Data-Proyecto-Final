@@ -325,19 +325,19 @@ def main() -> int:
     print(f"[OK] Vista verificada en BigQuery: {view_obj.full_table_id} (tipo={view_obj.table_type})")
 
     # 2-7. Ejecutar consultas analíticas de EDA
-    df_eurosat_audit = client.query(statements[1]).to_dataframe()
-    df_eurosat_dups = client.query(statements[2]).to_dataframe()
-    df_v_eda_clases = client.query(statements[3]).to_dataframe()
-    df_tlaxcala_years = client.query(statements[4]).to_dataframe()
-    df_tlaxcala_pairing = client.query(statements[5]).to_dataframe()
-    df_tlaxcala_bbox = client.query(statements[6]).to_dataframe()
+    df_eurosat_audit = client.query(statements[1]).to_dataframe(create_bqstorage_client=False)
+    df_eurosat_dups = client.query(statements[2]).to_dataframe(create_bqstorage_client=False)
+    df_v_eda_clases = client.query(statements[3]).to_dataframe(create_bqstorage_client=False)
+    df_tlaxcala_years = client.query(statements[4]).to_dataframe(create_bqstorage_client=False)
+    df_tlaxcala_pairing = client.query(statements[5]).to_dataframe(create_bqstorage_client=False)
+    df_tlaxcala_bbox = client.query(statements[6]).to_dataframe(create_bqstorage_client=False)
 
     # Extraer distribuciones por celda de tlaxcala_tiles desde BigQuery para la figura de calibración
     tiles_rgb_sql = f"""
     SELECT tile_id, capture_year, mean_r, mean_g, mean_b, valid_pixel_pct
     FROM `{project_id}.{dataset_id}.tlaxcala_tiles`
     """
-    df_tiles_rgb = client.query(tiles_rgb_sql).to_dataframe()
+    df_tiles_rgb = client.query(tiles_rgb_sql).to_dataframe(create_bqstorage_client=False)
 
     # Construir resumen JSON completo
     summary = {

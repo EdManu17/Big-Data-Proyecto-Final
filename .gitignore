@@ -26,7 +26,10 @@ data/
 *.png
 
 # --- Excepciones explícitas de activos visuales ligeros versionados ---
+!05_app_streamlit/assets/
 !05_app_streamlit/assets/*.png
+!05_app_streamlit/assets/gradcam/
+!05_app_streamlit/assets/**/*.png
 !reporte/figuras/*.png
 !docs/*.png
 

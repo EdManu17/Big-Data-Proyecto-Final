@@ -109,7 +109,9 @@ def main() -> int:
     print("=" * 78)
     for view_name in GOLD_VIEWS:
         full_view = f"{project_id}.{dataset_id}.{view_name}"
-        count_df = client.query(f"SELECT COUNT(*) AS n_rows FROM `{full_view}`").to_dataframe()
+        count_df = client.query(f"SELECT COUNT(*) AS n_rows FROM `{full_view}`").to_dataframe(
+            create_bqstorage_client=False
+        )
         n_rows = int(count_df["n_rows"].iloc[0])
         print(f"  [OK] {view_name:<32} -> {n_rows:>8,} filas")
     print("=" * 78)
