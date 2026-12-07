@@ -3,8 +3,8 @@
 % Imagen y posicionamiento
 \usepackage{float}
 
-% Idioma y codificación (español como idioma principal activo)
-\usepackage[english, spanish]{babel}
+% Idioma y codificación (español como idioma principal activo; Tabla y punto decimal)
+\usepackage[english, spanish, es-tabla, es-nodecimaldot]{babel}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
@@ -43,6 +43,8 @@
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.15}
+\emergencystretch=3em
 
 % Estilo de secciones
 \titleformat{\section}
@@ -115,6 +117,7 @@
 % ==============================================================================
 % PORTADA
 % ==============================================================================
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \thispagestyle{empty}
 
@@ -171,128 +174,557 @@ Eliphelet Natanael Olvera Rodríguez 2024710161
 
 \end{center}
 \end{titlepage}
+\hypersetup{pageanchor=true}
+\setcounter{page}{1}
 
 \newpage
 
 % ==============================================================================
-% SECCIÓN 1: DESCRIPCIÓN DEL PROBLEMA Y MOTIVACIÓN
+% RESUMEN EJECUTIVO
 % ==============================================================================
-\section{1. Descripción del Problema y Motivación}
+\section{Resumen Ejecutivo}
 
-El seguimiento de los cambios en el uso y cobertura del suelo (\textit{Land Use and Land Cover}, LULC) es fundamental para el ordenamiento territorial, la conservación de ecosistemas y la planeación urbana. En el estado de Tlaxcala, la región conformada por las laderas oeste y suroeste del Parque Nacional La Malinche junto con su cinturón urbano-agrícola (que integra zonas de Chiautempan, Tlaxcala, Tetlanohcan, Teolocholco y San Pablo del Monte) enfrenta transformaciones constantes derivadas de dos fenómenos simultáneos: la pérdida de cobertura forestal en las zonas altas del volcán y el crecimiento de infraestructura urbana e industrial sobre terrenos agrícolas.
+Diseñamos, implementamos y validamos un \textit{pipeline} integral de Big Data \textit{serverless} en la nube (costo \$0) para la clasificación automática de cobertura de suelo (\textit{Land Use and Land Cover}, LULC) y la detección bitemporal de cambios territoriales (2018 frente a 2025) sobre las laderas oeste y suroeste del Parque Nacional La Malinche y el cinturón urbano-agrícola de Tlaxcala ($586.29\text{ km}^2$). La solución sigue una arquitectura Medallón (\textit{Bronze}, \textit{Silver} y \textit{Gold}) que combina lectura parcial de archivos \textit{Cloud Optimized GeoTIFF} (COG) vía API STAC de Microsoft Planetary Computer, formato columnar Apache Parquet con compresión Snappy, almacenamiento analítico y consultas geoespaciales en Google BigQuery Sandbox, entrenamiento acelerado por GPU en Google Colab con PyTorch y una capa unificada de visualización BI y geoespacial en Python (tres tableros ejecutivos a 300~DPI y una aplicación web interactiva en Streamlit de cuatro pestañas).
 
-Analizar manualmente miles de hectáreas mediante inspección visual de imágenes satelitales resulta lento, costoso y poco escalable. Asimismo, entrenar modelos de visión artificial sobre decenas de miles de recortes satelitales y cruzar sus predicciones entre distintas fechas exige administrar almacenamiento de objetos, formatos columnares, consultas geoespaciales y cómputo acelerado por GPU.
+En la capa Bronze ingerimos el conjunto de entrenamiento \texttt{EuroSAT\_RGB.zip} ($90.27\text{ MB}$, $27{,}000$ imágenes de $64 \times 64$ píxeles en 10 clases, $0$ archivos corruptos) junto con dos escenas libres de nubes de Sentinel-2 L2A sobre la cuadrícula \texttt{T14QNG} (\texttt{EPSG:32614}): $T_1$ del \texttt{2018-03-03} ($0.08\%$ de nubosidad, \textit{Processing Baseline} \texttt{PB 02.12}) y $T_2$ del \texttt{2025-03-18} ($0.00\%$ de nubosidad, \texttt{PB 05.11} con desplazamiento radiométrico $+1000\text{ DN}$). Mediante lectura en ventana COG redujimos $1.44\text{ GB}$ de bandas brutas ($3.705\text{ GB}$ en \textit{granules} completos) a $49.46\text{ MB}$ recortados al área de interés, conformando $139.73\text{ MB}$ totales en Bronze. En la capa Silver generamos \texttt{eurosat\_metadata.parquet} ($2.79\text{ MB}$, reducción del $96.9\%$, $0$ duplicados MD5, partición estratificada $18{,}900 / 4{,}050 / 4{,}050$ con \texttt{seed=42}) y \texttt{tlaxcala\_tiles.parquet} ($133.55\text{ KB}$, $1{,}401$ celdas pareadas 1:1 de $64 \times 64$ píxeles equivalentes a $57{,}384.96\text{ ha}$ con geometrías \texttt{GEOGRAPHY}). La corrección sistemática de $-1000\text{ DN}$ sobre la escena 2025 alineó las medias RGB de ambos años (2018: $R=86.30, G=67.57, B=46.71$ frente a 2025: $R=84.93, G=71.40, B=51.15$).
 
-Ante esta problemática, diseñamos e implementamos un \textit{pipeline} de Big Data en la nube que integra la ingesta de imágenes satelitales Sentinel-2, el almacenamiento y análisis exploratorio en Google BigQuery, la clasificación automática de cobertura terrestre mediante Redes Neuronales Convolucionales (CNN) y la detección bitemporal de cambios territoriales entre los años 2018 y 2025, culminando en tableros ejecutivos y una aplicación interactiva de inspección visual.
+En el modelado comparativo sobre GPU NVIDIA L4 en Google Colab evaluamos dos arquitecturas preentrenadas sobre el conjunto de prueba de EuroSAT ($n=4{,}050$): \texttt{EfficientNet-B0} obtuvo $99.01\%$ de exactitud y $98.99\%$ de F1-macro ($4{,}020{,}358$ parámetros, $15.62\text{ MB}$, $718.01\text{ s}$ de entrenamiento, $0.597\text{ ms/img}$), frente a \texttt{ResNet50} con $98.94\%$ de exactitud y $98.90\%$ de F1-macro ($23{,}528{,}522$ parámetros, $90.06\text{ MB}$, $1{,}034.52\text{ s}$, $0.833\text{ ms/img}$). La prueba pareada de McNemar ($\chi^2 = 0.0851$, $p = 0.7705$) confirmó un empate estadístico, por lo que seleccionamos \texttt{EfficientNet-B0} al ser $5.9\times$ más compacto en parámetros, $5.8\times$ más ligero en disco y $1.4\times$ más rápido en inferencia.
+
+Al aplicar \texttt{EfficientNet-B0} sobre las $1{,}401$ celdas bitemporales de Tlaxcala y cruzar las predicciones en las vistas SQL Gold de BigQuery, cuantificamos $562$ celdas con cambio fino en 10 clases ($23{,}019.52\text{ ha}$, $40.11\%$) y $327$ celdas con transición estructural en 4 macro-categorías ($13{,}393.92\text{ ha}$, $23.34\%$), destacando $60$ celdas de expansión urbana/industrial ($2{,}457.60\text{ ha}$) confirmadas visualmente con mapas Grad-CAM. De forma paralela, la vista oficial \texttt{v\_alertas\_alta\_confianza} ($\ge 0.80$) registró $0$ alertas (confianza conjunta máxima en cambios de $0.7424$ y media global de $0.4413$). El diagnóstico cuantitativo demostró que este resultado constituye un hallazgo científico de desplazamiento de dominio (\textit{domain shift}) derivado de tres factores verificados: (1) la brecha espectral entre EuroSAT Sentinel-2 L1C europeo (dominante azul $B=103.98$) y Tlaxcala Sentinel-2 L2A en temporada seca ($B=46.71$), (2) la diferencia textural entre bosques templados europeos y coníferas volcánicas en sombra topográfica de La Malinche (confundidas hacia \texttt{SeaLake}), y (3) el efecto regularizador de \texttt{label\_smoothing=0.1} sobre la calibración de probabilidades Softmax.
+
+\newpage
 
 % ==============================================================================
-% SECCIÓN 2: ARQUITECTURA DEL SISTEMA
+% SECCIÓN 1: INTRODUCCIÓN, PLANTEAMIENTO DEL PROBLEMA Y OBJETIVOS
 % ==============================================================================
-\section{2. Arquitectura del Sistema}
+\section{1. Introducción, Planteamiento del Problema y Objetivos}
 
-La solución se diseñó bajo una arquitectura en la nube por capas (modelo Medallón: \textit{Bronze}, \textit{Silver} y \textit{Gold}) que desacopla el almacenamiento masivo de archivos binarios, la analítica estructurada en SQL y el entrenamiento profundo en GPU:
+\subsection{Contexto territorial y planteamiento del problema}
+El monitoreo periódico del uso y cobertura del suelo (LULC) es una herramienta operativa para la gestión ambiental, la planeación urbana y el ordenamiento territorial. En el estado de Tlaxcala, la franja delimitada por las laderas oeste y suroeste del Parque Nacional La Malinche y el corredor urbano-agrícola aledaño ---que incluye porciones de Chiautempan, Tlaxcala, San Francisco Tetlanohcan, Teolocholco, Zacatelco y San Pablo del Monte--- concentra dos dinámicas territoriales contrapuestas: la presión sobre la masa forestal de alta montaña (asociada a tala, incendios y afectaciones por insectos descortezadores) y la conversión de terrenos agrícolas y de vegetación abierta en infraestructura residencial, comercial e industrial.
 
+Evaluar estas transformaciones mediante fotointerpretación manual sobre imágenes satelitales resulta lento, costoso y difícil de auditar de forma repetible. Asimismo, trabajar con decenas de miles de recortes satelitales de entrenamiento e integrar escenas ópticas multitemporales exige resolver problemas concretos de ingeniería de Big Data: ingesta selectiva de archivos ráster de varios gigabytes, control de calidad radiométrico entre versiones distintas de procesamiento satelital, almacenamiento columnar con atributos geoespaciales, cómputo distribuido para consultas SQL agregadas y aceleración por GPU para entrenamiento e inferencia de redes neuronales convolucionales (CNN).
+
+\subsection{Justificación de la arquitectura \textit{serverless} frente a un clúster Hadoop local}
+Los sistemas clásicos de procesamiento distribuido instalados de forma local, como Apache Hadoop (HDFS + MapReduce/Hive) o clústeres locales de Spark, cumplen el paradigma distribuido, pero introducen una carga operativa elevada en entornos académicos: configuración manual de nodos y redes SSH, administración de replicación en disco, límites estrictos de memoria RAM y ausencia de acceso concurrente remoto para el equipo.
+
+Frente a ese enfoque, optamos por una arquitectura moderna de Big Data \textit{serverless} en la nube a costo cero basada en un Data Lake estructurado en Google Drive y un Data Warehouse analítico en \textbf{Google BigQuery Sandbox}:
 \begin{itemize}
-    \item \textbf{Capa Bronze (Ingesta y Data Lake):} Almacenamiento de las imágenes crudas de entrenamiento (EuroSAT RGB) y las escenas satelitales Sentinel-2 L2A de Tlaxcala (2018 y 2025) obtenidas vía la API STAC de Microsoft Planetary Computer dentro de Google Cloud Storage (GCS).
-    \item \textbf{Capa Silver (Procesamiento y Formato Columnar):} Validación de integridad de archivos, calibración radiométrica consistente entre 2018 y 2025, reproyección métrica a UTM Zona 14N (\texttt{EPSG:32614}), teselado en cuadrícula uniforme de $64 \times 64$ píxeles ($40.96\text{ ha}$ por celda) y exportación a formato Apache Parquet con compresión Snappy.
-    \item \textbf{Capa Analítica (Data Warehouse):} Carga de metadatos, estadísticas RGB y geometrías (\texttt{GEOGRAPHY}) en Google BigQuery para la ejecución del Análisis Exploratorio de Datos (EDA) y el almacenamiento de predicciones bitemporales.
-    \item \textbf{Capa de Modelado Profundo:} Entrenamiento y comparación de dos arquitecturas CNN (\texttt{ResNet50} y \texttt{EfficientNet-B0}) en PyTorch sobre GPU en Google Colab, evaluación estadística mediante la prueba de McNemar y generación de mapas de explicabilidad Grad-CAM.
-    \item \textbf{Capa Gold y Visualización Dual:} Vistas analíticas en BigQuery para calcular la matriz de transición territorial en hectáreas, consumidas directamente por Looker Studio (BI) y por una aplicación interactiva desarrollada en Streamlit.
+    \item \textbf{Separación entre almacenamiento y cómputo:} BigQuery ejecuta consultas SQL masivamente paralelas con su motor \textit{Dremel} sobre almacenamiento columnar (\textit{Capacitor}) respaldado por el sistema de archivos distribuido \textit{Colossus}, sin aprovisionar máquinas virtuales ni administrar clústeres.
+    \item \textbf{Desacoplamiento entre archivos binarios y metadatos analíticos:} Las imágenes comprimidas, escenas GeoTIFF, parches PNG y pesos \texttt{.pth} se almacenan en el Data Lake (\texttt{/BigData\_Tlaxcala/}), mientras que los metadatos tabulares, estadísticas RGB, geometrías nativas \texttt{GEOGRAPHY} y predicciones se cargan en formato Apache Parquet hacia BigQuery.
+    \item \textbf{Reproducibilidad sin barreras de facturación:} BigQuery Sandbox ofrece $10\text{ GB}$ de almacenamiento activo y $1\text{ TB}$ mensual de procesamiento de consultas sin tarjeta de crédito. Combinado con la API STAC abierta de Microsoft Planetary Computer y entornos GPU de Google Colab, cualquier integrante o evaluador puede replicar el flujo completo de principio a fin.
 \end{itemize}
 
-% [PENDIENTE: Insertar diagrama obligatorio de arquitectura en figuras/arquitectura_pipeline.png]
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.95\linewidth]{figuras/arquitectura_pipeline.png}
-%     \caption{Arquitectura general del pipeline de Big Data en la nube para monitoreo satelital.}
-%     \label{fig:arquitectura}
-% \end{figure}
+\subsection{Objetivos del proyecto}
+\textbf{Objetivo general:} Diseñar, implementar y documentar un \textit{pipeline} reproducible de Big Data en la nube que automatice la ingesta satelital Sentinel-2, el procesamiento columnar en Apache Parquet, el análisis exploratorio en Google BigQuery Sandbox, la clasificación LULC mediante CNNs en PyTorch, la detección bitemporal de cambios (2018 frente a 2025) en La Malinche--Tlaxcala y la visualización BI y geoespacial unificada en Python.
+
+\textbf{Objetivos específicos:}
+\begin{enumerate}
+    \item Construir una capa Bronze auditada con \texttt{EuroSAT\_RGB.zip} ($27{,}000$ imágenes) y dos escenas reales Sentinel-2 L2A de temporada seca (2018 y 2025) sobre Tlaxcala obtenidas vía STAC/COG.
+    \item Procesar y validar la integridad de ambos orígenes en la capa Silver (hash MD5, corrección radiométrica de \texttt{PB 05.11}, teselado uniforme de $64 \times 64$ píxeles en \texttt{EPSG:32614}) y persistir los datos en Apache Parquet para su carga en BigQuery Sandbox.
+    \item Entrenar y comparar bajo condiciones controladas \texttt{ResNet50} y \texttt{EfficientNet-B0} en Google Colab GPU, seleccionar el ganador con la prueba estadística de McNemar y validar su foco espacial con Grad-CAM.
+    \item Ejecutar la inferencia bitemporal sobre las celdas pareadas de Tlaxcala, calcular las matrices de transición en hectáreas mediante vistas SQL Gold y analizar cuantitativamente el efecto del \textit{domain shift} entre Europa (L1C) y Tlaxcala (L2A).
+    \item Implementar una capa de visualización conectada en vivo a BigQuery Sandbox compuesta por tres paneles ejecutivos BI (300~DPI) y una aplicación web interactiva en Streamlit de cuatro pestañas.
+\end{enumerate}
 
 % ==============================================================================
-% SECCIÓN 3: DATASET Y CARACTERÍSTICAS DEL VOLUMEN
+% SECCIÓN 2: ARQUITECTURA BIG DATA Y GOBERNANZA
 % ==============================================================================
-\section{3. Dataset y Características del Volumen}
+\section{2. Arquitectura Big Data y Gobernanza}
 
-El proyecto integra dos fuentes de datos satelitales provenientes del mismo sensor óptico (\textbf{Sentinel-2}, resolución espacial de $10\text{ m/píxel}$), garantizando compatibilidad directa entre entrenamiento e inferencia real:
+La canalización completa se organiza en cinco etapas operativas mapeadas sobre la \textbf{Arquitectura Medallón} (\textit{Bronze} $\rightarrow$ \textit{Silver} $\rightarrow$ \textit{Gold}), como se ilustra en la Figura~\ref{fig:arquitectura}. Cada capa recibe entradas verificadas de la etapa previa y produce artefactos inmutables o cargas idempotentes.
 
-\subsection{Conjunto de Entrenamiento y Evaluación (EuroSAT RGB)}
-Se empleó el conjunto de datos \textbf{EuroSAT RGB}, conformado por \textbf{27,000 imágenes} en formato JPEG de $64 \times 64$ píxeles en 3 canales (Rojo, Verde y Azul), distribuidas en 10 clases de uso de suelo (\texttt{AnnualCrop}, \texttt{Forest}, \texttt{HerbaceousVegetation}, \texttt{Highway}, \texttt{Industrial}, \texttt{Pasture}, \texttt{PermanentCrop}, \texttt{Residential}, \texttt{River} y \texttt{SeaLake}). En conjunto representan más de 331 millones de valores de píxel y un volumen aproximado de 90~MB comprimidos.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figuras/arquitectura_pipeline.png}
+    \caption{Arquitectura Medallón \textit{serverless} del sistema Big Data y Deep Learning para el monitoreo bitemporal de cobertura de suelo en Tlaxcala (2018 frente a 2025).}
+    \label{fig:arquitectura}
+\end{figure}
 
-\subsection{Escenas Satelitales Bitemporales de Tlaxcala (Sentinel-2 L2A)}
-Para validar la utilidad práctica del sistema, se descargaron dos capturas reales de la colección \texttt{sentinel-2-l2a} correspondientes a la misma ventana de temporada seca (febrero--abril) de los años \textbf{2018} ($T_1$) y \textbf{2025} ($T_2$) con nubosidad inferior al 5\%, sobre el polígono comprendido entre las longitudes $[-98.22^\circ, -97.98^\circ]$ y latitudes $[19.12^\circ, 19.33^\circ]$ ($\approx 587\text{ km}^2$).
+\subsection{Flujo de datos por capa Medallón}
+\begin{itemize}
+    \item \textbf{Capa Bronze (\texttt{01\_\allowbreak ingesta\_\allowbreak datalake/}):} Almacena los insumos crudos en \texttt{data/\allowbreak BigData\_\allowbreak Tlaxcala/\allowbreak raw/} (espejo del Data Lake en Google Drive): el paquete \texttt{EuroSAT\_\allowbreak RGB.zip} y las bandas \texttt{B04}, \texttt{B03}, \texttt{B02} (10~m) y \texttt{SCL} (20~m) recortadas al polígono de Tlaxcala en formato GeoTIFF para 2018 y 2025, junto con \texttt{bronze\_\allowbreak audit\_\allowbreak report.json}.
+    \item \textbf{Capa Silver (\texttt{02\_\allowbreak procesamiento\_\allowbreak bq/}):} Ejecuta la auditoría exhaustiva de las $27{,}000$ imágenes EuroSAT (integridad con Pillow, unicidad por firma MD5, estadísticas RGB y partición estratificada 70/15/15) y el teselado exacto de Tlaxcala en malla UTM Zona 14N (\texttt{EPSG:32614}) de $64 \times 64$ píxeles ($40.96\text{ ha}$/celda), exportando los archivos Parquet comprimidos con Snappy y cargándolos a BigQuery Sandbox.
+    \item \textbf{Capa de Modelado y Cómputo GPU (\texttt{03\_\allowbreak entrenamiento\_\allowbreak colab/} y \texttt{04\_\allowbreak inferencia\_\allowbreak cambios/}):} Desacopla el entrenamiento de redes neuronales en Google Colab (PyTorch + \texttt{timm} con precisión mixta AMP sobre GPU L4). Para evitar cuellos de botella de lectura en Google Drive, el \textit{notebook} copia \texttt{EuroSAT\_\allowbreak RGB.zip} al SSD efímero local (\texttt{/content/}) antes de entrenar. Los resultados de evaluación, predicciones de prueba e inferencias bitemporales se exportan en Parquet hacia la capa Gold de BigQuery.
+    \item \textbf{Capa Gold y Consumo BI/Geoespacial (\texttt{05\_\allowbreak app\_\allowbreak streamlit/}):} Expone cinco vistas SQL declarativas en el dataset \texttt{bigdata-tlaxcala-lulc.\allowbreak landcover\_\allowbreak tlaxcala}, consumidas en vivo tanto por el generador reproducible de paneles BI (\texttt{generar\_\allowbreak tableros\_\allowbreak bi\_\allowbreak bq.py}) como por la aplicación interactiva en Streamlit (\texttt{app.py}).
+\end{itemize}
 
-% [PENDIENTE: Insertar tabla resumen de volumen real procesado (archivos crudos, peso Parquet, número exacto de celdas válidas T1/T2 y resultados del EDA en BigQuery)]
+\subsection{Esquema de tablas y vistas en Google BigQuery Sandbox}
+El proyecto opera sobre el proyecto GCP \texttt{bigdata-tlaxcala-lulc} y el dataset \texttt{landcover\_\allowbreak tlaxcala} en ubicación \texttt{US}. La Tabla~\ref{tab:esquema_bq} resume el catálogo de objetos analíticos creados en BigQuery Sandbox.
 
-% ==============================================================================
-% SECCIÓN 4: PROCESAMIENTO Y ALMACENAMIENTO REALIZADO
-% ==============================================================================
-\section{4. Procesamiento Realizado y Justificación Tecnológica}
-
-\subsection{Justificación de Google BigQuery y Google Cloud Storage}
-A diferencia de un clúster local de Hadoop/HDFS que requiere administración manual de nodos, red y replicación, \textbf{Google BigQuery} ofrece una arquitectura distribuida \textit{serverless} que separa el almacenamiento (\textit{Colossus}) del motor de cómputo masivamente paralelo (\textit{Dremel}). Combinado con \textbf{Google Cloud Storage} como Data Lake para los archivos binarios de imagen y \textbf{Apache Parquet} como formato columnar intermedio, se garantiza alta velocidad en consultas SQL de agregación y análisis espacial (\texttt{GEOGRAPHY}), colaboración concurrente en la nube y reproducibilidad completa mediante scripts versionados.
-
-\subsection{Ingesta, Limpieza, Teselado y Carga a BigQuery}
-% [PENDIENTE: Documentar la ejecución real de 01_ingesta_gcs/ y 02_procesamiento_bq/, incluyendo verificación de integridad/MD5, calibración radiométrica 2018 vs 2025, reducción de peso a Parquet y fragmentos clave de Python y SQL ejecutados en BigQuery.]
-
-\subsection{Análisis Exploratorio de Datos (EDA) en BigQuery}
-% [PENDIENTE: Incluir consultas SQL ejecutadas sobre eurosat_metadata y tlaxcala_tiles, tabla de balance de clases y gráficas de distribución RGB y cobertura espacial.]
-
-% ==============================================================================
-% SECCIÓN 5: MODELO PREDICTIVO Y MÉTRICAS
-% ==============================================================================
-\section{5. Modelo Predictivo y Métricas}
-
-Para la clasificación de cobertura terrestre se implementó un protocolo experimental en PyTorch (\texttt{timm}) ejecutado con aceleración GPU en Google Colab, utilizando una partición estratificada fija ($70\%$ entrenamiento, $15\%$ validación y $15\%$ prueba; semilla 42) y \textit{Data Augmentation} espacial aplicado únicamente sobre el conjunto de entrenamiento.
-
-Se compararon dos arquitecturas preentrenadas mediante \textit{Transfer Learning} bajo condiciones idénticas: \textbf{ResNet50} ($\approx 25.6\text{ M}$ de parámetros) y \textbf{EfficientNet-B0} ($\approx 5.3\text{ M}$ de parámetros).
-
-% [PENDIENTE: Llenar tabla comparativa con los resultados reales de entrenamiento y prueba]
 \begin{table}[H]
 \centering
-\caption{Comparativa de desempeño en el conjunto de prueba de EuroSAT (4,050 imágenes).}
-\label{tab:comparativa_modelos}
-\begin{tabular}{lccccc}
+\caption{Catálogo de tablas y vistas SQL en Google BigQuery Sandbox (\texttt{landcover\_tlaxcala}).}
+\label{tab:esquema_bq}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{4.3cm}p{1.6cm}p{1.1cm}p{8.2cm}}
 \toprule
-\textbf{Arquitectura} & \textbf{Accuracy} & \textbf{F1-macro} & \textbf{Parámetros} & \textbf{Tiempo (s)} & \textbf{Latencia (ms/img)} \\
+\textbf{Objeto BigQuery} & \textbf{Tipo} & \textbf{Filas} & \textbf{Propósito y diseño técnico} \\
 \midrule
-ResNet50        & -- & -- & $\approx 25.6\text{ M}$ & -- & -- \\
-EfficientNet-B0 & -- & -- & $\approx 5.3\text{ M}$  & -- & -- \\
+\texttt{eurosat\_metadata} & Tabla Silver & 27,000 & Metadatos, hash MD5, split 70/15/15 y medias/desv. RGB; clusterizada por \texttt{label}. \\
+\texttt{tlaxcala\_tiles} & Tabla Silver & 2,802 & 1,401 celdas pareadas $\times$ 2 años con geometría nativa \texttt{GEOGRAPHY} y stats RGB; clusterizada por \texttt{capture\_year, tile\_id}. \\
+\texttt{model\_evaluation\_metrics} & Tabla Gold & 22 & Métricas globales y por clase (10 clases + \texttt{GLOBAL}) de \texttt{ResNet50} y \texttt{EfficientNet-B0}, incluyendo $\chi^2$ y $p$ de McNemar. \\
+\texttt{eurosat\_test\_predictions} & Tabla Gold & 8,100 & Predicciones Top-1/Top-2/Top-3 de ambos modelos sobre las 4,050 imágenes de prueba. \\
+\texttt{bitemporal\_predictions} & Tabla Gold & 2,802 & Inferencia de \texttt{EfficientNet-B0} en Tlaxcala (2018 y 2025) con probabilidades Top-3 y ruta de activos Grad-CAM. \\
+\midrule
+\texttt{v\_eda\_clases} & Vista Silver & 10 & Balance de clases, conteo por split, verificación MD5 y perfil medio RGB por clase. \\
+\texttt{v\_matriz\_confusion} & Vista Gold & 54 & Conteos y porcentajes normalizados por fila (\texttt{pct\_fila}) para ambos modelos. \\
+\texttt{v\_deteccion\_cambios} & Vista Gold & 1,401 & \texttt{INNER JOIN} 1:1 entre 2018 y 2025 unido a \texttt{tlaxcala\_tiles}; calcula cambios en 10 clases y 4 macro-categorías. \\
+\texttt{v\_matriz\_transicion\_\allowbreak hectareas} & Vista Gold & 51 & Agregación de transiciones con número de celdas, hectáreas (\texttt{COUNT(*)*40.96}) y confianza conjunta media. \\
+\texttt{v\_alertas\_alta\_confianza} & Vista Gold & 0 & Filtro de cambios estructurales con \texttt{cambio\_macro = TRUE} y \texttt{confianza\_conjunta >= 0.80}. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-% [PENDIENTE: Agregar resultados de la prueba estadística de McNemar, matrices de confusión, análisis de métricas por clase y figuras de explicabilidad con Grad-CAM.]
+\subsection{Restricciones de BigQuery Sandbox y gobernanza de seguridad}
+Operar en BigQuery Sandbox sin cuenta de facturación impone dos restricciones arquitectónicas que resolvimos de manera sistemática en el código fuente:
+\begin{enumerate}
+    \item \textbf{Cargas \textit{batch} idempotentes sin sentencias DML:} BigQuery Sandbox bloquea operaciones DML (\texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE}). Por ello, todas las cargas desde Python emplean trabajos \textit{batch} desde archivos Parquet (\texttt{client.load\_\allowbreak table\_\allowbreak from\_\allowbreak file}) con disposición \texttt{WRITE\_\allowbreak TRUNCATE}, y toda la lógica derivada reside en vistas declarativas (\texttt{CREATE OR REPLACE VIEW}).
+    \item \textbf{Desactivación explícita del cliente Storage Read API:} En el nivel Sandbox, las cuentas de servicio estándar sin facturación reciben el error \texttt{403 bigquery.\allowbreak readsessions.\allowbreak create} al invocar la API de lectura rápida por defecto de \texttt{google-cloud-bigquery}. En todos los módulos de lectura (\texttt{04\_\allowbreak ejecutar\_\allowbreak eda\_\allowbreak bigquery.py}, \texttt{generar\_\allowbreak tableros\_\allowbreak bi\_\allowbreak bq.py} y \texttt{utils\_\allowbreak bq.py}) forzamos \texttt{.to\_\allowbreak dataframe(\allowbreak create\_\allowbreak bqstorage\_\allowbreak client=False)}, garantizando descargas limpias mediante la API REST estándar de BigQuery.
+\end{enumerate}
 
-% ==============================================================================
-% SECCIÓN 6: RESULTADOS Y VISUALIZACIÓN
-% ==============================================================================
-\section{6. Resultados y Visualización}
-
-\subsection{Detección Bitemporal de Cambios en La Malinche -- Tlaxcala (2018 vs. 2025)}
-% [PENDIENTE: Presentar los resultados obtenidos de las vistas SQL de BigQuery (v_deteccion_cambios, v_matriz_transicion_hectareas y v_alertas_alta_confianza), reportando hectáreas transformadas por tipo de suelo y ejemplos visuales antes/después con Grad-CAM.]
-
-\subsection{Dashboard Ejecutivo en Looker Studio}
-% [PENDIENTE: Incluir capturas de las 3 páginas del tablero en Looker Studio conectado a BigQuery e interpretación de hallazgos.]
-
-\subsection{Aplicación Interactiva en Streamlit}
-% [PENDIENTE: Incluir capturas de la aplicación en Streamlit mostrando el deslizador visual 2018 vs. 2025, el mapa interactivo de cambios y el inspector de predicciones con Grad-CAM.]
-
-% ==============================================================================
-% SECCIÓN 7: CONCLUSIONES Y TRABAJO FUTURO
-% ==============================================================================
-\section{7. Conclusiones y Trabajo Futuro}
-
-% [PENDIENTE: Redactar conclusiones basadas en las métricas reales obtenidas, problemas técnicos resueltos durante el pipeline (calibración Sentinel-2, carga en BigQuery, entrenamiento GPU) y líneas de trabajo futuro como la incorporación de las 13 bandas multiespectrales para cálculo de NDVI/NDWI y segmentación semántica a nivel de píxel.]
-
-% ==============================================================================
-% REFERENCIAS
-% ==============================================================================
-\section{Referencias}
+En materia de seguridad y reproducibilidad sobre un repositorio público de GitHub (\texttt{EdManu17/\allowbreak Big-Data-Proyecto-Final}), aplicamos un principio de mínimo privilegio y separación de secretos:
 \begin{itemize}
-    \item Helber, P., Bischke, B., Dengel, A., \& Borth, D. (2019). \textit{EuroSAT: A Novel Dataset and Deep Learning Benchmark for Land Use and Land Cover Classification}. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, 12(7), 2217--2226.
-    \item Google Cloud. (2025). \textit{BigQuery Documentation: Overview and Architecture}. \url{https://cloud.google.com/bigquery/docs}
-    \item Microsoft Planetary Computer. (2025). \textit{Sentinel-2 Level-2A STAC Collection}. \url{https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a}
-    \item Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., \& Batra, D. (2017). \textit{Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization}. Proceedings of the IEEE International Conference on Computer Vision (ICCV), 618--626.
+    \item La cuenta de servicio de GCP cuenta únicamente con los roles \texttt{BigQuery Data Editor} y \texttt{BigQuery Job User}.
+    \item El archivo \texttt{.gitignore} excluye estrictamente \texttt{.env}, \texttt{credentials/}, \texttt{*.json}, \texttt{.streamlit/\allowbreak secrets.toml}, \texttt{data/}, \texttt{tomas\_\allowbreak evidencias/}, binarios pesados (\texttt{*.tif}, \texttt{*.parquet}, \texttt{*.zip}, \texttt{*.pth}) y temporales de compilación LaTeX (\texttt{*.aux}, \texttt{*.log}, \texttt{*.out}), dejando excepciones explícitas únicamente para los activos PNG ligeros de \texttt{05\_\allowbreak app\_\allowbreak streamlit/\allowbreak assets/}, \texttt{docs/} y \texttt{reporte/\allowbreak figuras/}.
+    \item El repositorio incluye \texttt{.env.example} como plantilla segura y \texttt{config.yaml} para centralizar parámetros del polígono geográfico, semillas y nombres de tablas.
 \end{itemize}
+
+% ==============================================================================
+% SECCIÓN 3: ETAPAS 1 Y 2: INGESTA, PARQUET Y EDA EN BIGQUERY
+% ==============================================================================
+\section{3. Etapas 1 y 2: Ingesta Satelital, Procesamiento Parquet y EDA en BigQuery}
+
+\subsection{Auditoría de la capa Bronze y optimización COG}
+El área de interés (AOI) se definió en WGS84 (\texttt{EPSG:4326}) sobre el rectángulo $[-98.2200^\circ, -97.9800^\circ]$ de longitud y $[19.1200^\circ, 19.3300^\circ]$ de latitud, equivalente a $586.29\text{ km}^2$ sobre la cuadrícula Sentinel-2 \texttt{T14QNG} (\texttt{EPSG:32614}, resolución nativa de $10\text{ m/píxel}$). Para eliminar falsos cambios derivados de la estacionalidad de lluvias, restringimos la búsqueda en la colección \texttt{sentinel-2-l2a} de Microsoft Planetary Computer a la ventana de temporada seca (febrero--abril) con cobertura nubosa menor al $5\%$.
+
+En lugar de descargar los \textit{granules} completos de $100 \times 100\text{ km}$ ($3.705\text{ GB}$ totales en ambos años, o $1{,}472.74\text{ MB} \approx 1.44\text{ GB}$ solo para las 4 bandas requeridas), \texttt{02\_\allowbreak descargar\_\allowbreak sentinel2\_\allowbreak aoi.py} explotó la lectura parcial por ventanas de \textit{Cloud Optimized GeoTIFF} (COG) sobre URLs firmadas, descargando únicamente los $2{,}535 \times 2{,}337$ píxeles que intersectan el AOI ($49.46\text{ MB}$ en total). La Tabla~\ref{tab:auditoria_bronze_silver} consolida los resultados verificados de la auditoría Bronze y la transformación a Silver.
+
+\begin{table}[H]
+\centering
+\caption{Resumen cuantitativo de auditoría en capas Bronze y Silver (verificado en JSON y BigQuery).}
+\label{tab:auditoria_bronze_silver}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{3.9cm}p{2.0cm}p{2.9cm}p{6.4cm}}
+\toprule
+\textbf{Fuente / Artefacto} & \textbf{Capa} & \textbf{Volumen / Filas} & \textbf{Hallazgos y verificación} \\
+\midrule
+\texttt{EuroSAT\_RGB.zip} & Bronze & $90.27\text{ MB}$ ($27{,}000$ imgs) & CRC válido, 10 clases completas, $0$ corruptas, $64 \times 64 \times 3$ px ($331.8\text{ M}$ valores de píxel). \\
+Sentinel-2 $T_1$ (\texttt{2018-03-03}) & Bronze (COG) & $24.77\text{ MB}$ (bruto $677.84\text{ MB}$) & Escena \texttt{T14QNG}, $0.08\%$ nubes, \texttt{PB 02.12} (sin offset), $100\%$ píxeles válidos. \\
+Sentinel-2 $T_2$ (\texttt{2025-03-18}) & Bronze (COG) & $24.70\text{ MB}$ (bruto $794.90\text{ MB}$) & Escena \texttt{T14QNG}, $0.00\%$ nubes, \texttt{PB 05.11} (requiere corrección $-1000\text{ DN}$). \\
+\textbf{Total Capa Bronze} & \textbf{Bronze} & \textbf{$139.73\text{ MB}$} & Reducción de $1.44\text{ GB}$ ($3.705\text{ GB}$ granules) a $49.46\text{ MB}$ en Sentinel-2 vía COG. \\
+\midrule
+\texttt{eurosat\_metadata.parquet} & Silver (Snappy) & $2.79\text{ MB}$ ($27{,}000$ filas) & Compresión de $96.9\%$ vs. ZIP; $0$ nulos, $0$ duplicados MD5; split $18{,}900/4{,}050/4{,}050$. \\
+\texttt{tlaxcala\_tiles.parquet} & Silver (Snappy) & $133.55\text{ KB}$ ($2{,}802$ filas) & $1{,}401$ celdas pareadas 1:1 ($57{,}384.96\text{ ha}$), malla $64 \times 64$ px, \texttt{geom} \texttt{GEOGRAPHY} válida. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Corrección radiométrica de \texttt{PB 05.11} y teselado uniforme}
+Un problema real detectado durante la auditoría Bronze fue la diferencia de \textit{Processing Baseline} entre las dos capturas de Sentinel-2 L2A. A partir de \texttt{PB 04.00} (enero de 2022), la Agencia Espacial Europea introdujo un desplazamiento radiométrico aditivo de $+1000\text{ DN}$ en las bandas de reflectancia para preservar valores negativos tras la corrección atmosférica. En nuestros datos crudos, las medias digitales de 2018 (\texttt{PB 02.12}) fueron $B04=1021.71$, $B03=799.63$ y $B02=553.04$, mientras que en 2025 (\texttt{PB 05.11}) ascendieron a $B04=2006.38$, $B03=1845.73$ y $B02=1606.53$. De no haber corregido este desplazamiento, el modelo CNN habría interpretado la escena 2025 como artificialmente sobreexpuesta.
+
+En \texttt{02\_\allowbreak teselar\_\allowbreak tlaxcala\_\allowbreak parquet.py} automatizamos la lectura del metadato \texttt{s2:\allowbreak processing\_\allowbreak baseline}, restando $1000\text{ DN}$ antes de recortar y escalar a RGB de 8 bits ($\text{clip}(\text{DN}/3000.0, 0, 1) \times 255$). Asimismo, recortamos ambos mosaicos sobre la misma malla no traslapada de $64 \times 64$ píxeles ($640\text{ m} \times 640\text{ m} = 40.96\text{ ha}$/celda) descartando bordes incompletos y celdas con más de $5\%$ de píxeles inválidos según \texttt{SCL}. El resultado produjo exactamente $1{,}401$ celdas emparejadas 1:1 ($57{,}384.96\text{ ha}$ monitoreadas, con extensión verificada en BigQuery de $24.41\text{ km}$ Este--Oeste por $22.63\text{ km}$ Norte--Sur). La Figura~\ref{fig:calibracion_rgb} confirma la consistencia radiométrica posterior a la corrección: las medias de 2018 ($R=86.30, G=67.57, B=46.71$) y 2025 ($R=84.93, G=71.40, B=51.15$) presentan distribuciones bimodales prácticamente superpuestas ($\Delta R=-1.36$, $\Delta G=+3.83$, $\Delta B=+4.44$ unidades \texttt{uint8}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figuras/eda_tlaxcala_calibracion_rgb.png}
+    \caption{Consistencia radiométrica post-calibración en las $1{,}401$ celdas pareadas de Tlaxcala (2018 \texttt{PB 02.12} frente a 2025 \texttt{PB 05.11} corregido con $-1000\text{ DN}$).}
+    \label{fig:calibracion_rgb}
+\end{figure}
+
+\subsection{Análisis Exploratorio de Datos (EDA) en Google BigQuery}
+Mediante las consultas SQL de \texttt{01\_eda\_queries.sql} y la vista \texttt{v\_eda\_clases} auditamos el conjunto EuroSAT completo directamente en BigQuery Sandbox. La Tabla~\ref{tab:eda_eurosat} detalla el balance de clases, la partición estratificada exacta ($70\%$ entrenamiento, $15\%$ validación, $15\%$ prueba con \texttt{seed=42}), la ausencia total de duplicados MD5 y las medias RGB por categoría.
+
+\begin{table}[H]
+\centering
+\caption{Resultados del Análisis Exploratorio de Datos sobre \texttt{v\_eda\_clases} en BigQuery ($n=27{,}000$).}
+\label{tab:eda_eurosat}
+\footnotesize
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Clase EuroSAT} & \textbf{Total} & \textbf{Train} & \textbf{Val} & \textbf{Test} & \textbf{Media R} & \textbf{Media G} & \textbf{Media B} \\
+\midrule
+\texttt{AnnualCrop}           & 3,000 & 2,100 & 450 & 450 & 129.60 & 120.02 & 117.17 \\
+\texttt{Forest}               & 3,000 & 2,100 & 450 & 450 &  39.36 &  64.46 &  75.96 \\
+\texttt{HerbaceousVegetation} & 3,000 & 2,100 & 450 & 450 &  98.15 &  98.75 & 103.94 \\
+\texttt{Highway}              & 2,500 & 1,750 & 375 & 375 &  88.03 &  96.68 & 103.39 \\
+\texttt{Industrial}           & 2,500 & 1,750 & 375 & 375 & 123.38 & 125.41 & 134.35 \\
+\texttt{Pasture}              & 2,000 & 1,400 & 300 & 300 &  61.92 &  88.46 &  94.16 \\
+\texttt{PermanentCrop}        & 2,500 & 1,750 & 375 & 375 & 122.11 & 116.03 & 114.04 \\
+\texttt{Residential}          & 3,000 & 2,100 & 450 & 450 & 100.06 & 103.79 & 113.02 \\
+\texttt{River}                & 2,500 & 1,750 & 375 & 375 &  67.04 &  86.62 &  96.90 \\
+\texttt{SeaLake}              & 3,000 & 2,100 & 450 & 450 &  48.10 &  72.84 &  89.07 \\
+\midrule
+\textbf{Global / Total}       & \textbf{27,000} & \textbf{18,900} & \textbf{4,050} & \textbf{4,050} & \textbf{87.82} & \textbf{96.97} & \textbf{103.98} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El perfil espectral de la Tabla~\ref{tab:eda_eurosat}, visualizado junto con el balance de particiones en la Figura~\ref{fig:eda_eurosat} y consolidado en el Panel BI~1 (Figura~\ref{fig:bi_panel1}), reveló un hallazgo decisivo antes de iniciar el entrenamiento: en EuroSAT (derivado de Sentinel-2 Nivel-1C, reflectancia en el tope de la atmósfera), el canal azul es sistemáticamente el más intenso ($B=103.98 > G=96.97 > R=87.82$) por efecto de la dispersión de Rayleigh atmosférica, y las dos clases más oscuras son \texttt{Forest} ($R=39.36, G=64.46, B=75.96$) y \texttt{SeaLake} ($R=48.10, G=72.84, B=89.07$), ambas con muy baja desviación estándar espacial ($\sigma_R \le 4.22$). Por contraste, las escenas de Tlaxcala son Sentinel-2 Nivel-2A (reflectancia de superficie corregida atmosféricamente) en temporada seca, por lo que invierten el gradiente cromático hacia un perfil cálido ($R=85.6 > G=69.5 > B=48.9$). Esta brecha espectral anticipó el fenómeno de \textit{domain shift} verificado posteriormente en la Etapa 4.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/eda_eurosat_clases_rgb.png}
+    \caption{Balance de las 10 clases de EuroSAT por partición estratificada y distribución de intensidades medias RGB obtenidas desde BigQuery.}
+    \label{fig:eda_eurosat}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figuras/bi_panel1_eda_gobernanza.png}
+    \caption{Panel Ejecutivo BI~1 (300~DPI) generado en vivo desde BigQuery Sandbox (\texttt{v\_eda\_clases}), contrastando el perfil RGB de EuroSAT con la referencia media de Tlaxcala L2A.}
+    \label{fig:bi_panel1}
+\end{figure}
+
+% ==============================================================================
+% SECCIÓN 4: ETAPA 3: MODELADO COMPARATIVO DEEP LEARNING Y EXPLICABILIDAD
+% ==============================================================================
+\section{4. Etapa 3: Modelado Comparativo Deep Learning y Explicabilidad}
+
+\subsection{Protocolo experimental en PyTorch (\texttt{timm}) y Google Colab GPU}
+El entrenamiento se ejecutó en el \textit{notebook} \texttt{03\_\allowbreak entrenamiento\_\allowbreak colab/\allowbreak train\_\allowbreak compare\_\allowbreak cnns.ipynb} sobre una instancia con GPU NVIDIA L4 en Google Colab. Para evitar fugas de datos (\textit{data leakage}), utilizamos exactamente la columna \texttt{split} generada en la capa Silver ($18{,}900$ entrenamiento, $4{,}050$ validación y $4{,}050$ prueba). Todas las imágenes fueron redimensionadas bilinealmente de $64 \times 64$ a $224 \times 224$ píxeles y normalizadas con las estadísticas de ImageNet ($\mu=[0.485, 0.456, 0.406]$, $\sigma=[0.229, 0.224, 0.225]$).
+
+Sobre el conjunto \texttt{train} aplicamos transformaciones invariantes a la geometría satelital: volteo horizontal y vertical aleatorio ($p=0.5$), rotaciones discretas en múltiplos de $90^\circ$ y \texttt{ColorJitter} moderado ($\text{brillo}=\text{contraste}=\text{saturación}=0.15$, $\text{tono}=0.02$). Ambos modelos se entrenaron bajo exactamente los mismos hiperparámetros:
+\begin{itemize}
+    \item \textbf{Arquitecturas preentrenadas (\texttt{timm}):} \texttt{resnet50} y \texttt{efficientnet\_\allowbreak b0} (\texttt{pretrained=\allowbreak True}, \texttt{num\_\allowbreak classes=10}).
+    \item \textbf{Optimización y regularización:} \texttt{AdamW} ($\text{lr}=3\times 10^{-4}$, $\text{weight\_decay}=10^{-4}$), planificación \texttt{CosineAnnealingLR}, función de pérdida \texttt{CrossEntropyLoss(\allowbreak label\_\allowbreak smoothing=0.1)}, tamaño de lote 64 y precisión mixta automática (\texttt{torch.cuda.amp.autocast}).
+    \item \textbf{Parada temprana:} Máximo 20 épocas con \textit{Early Stopping} (\texttt{patience=5}) monitoreando \texttt{val\_\allowbreak f1\_\allowbreak macro}. \texttt{EfficientNet-B0} alcanzó su mejor punto de validación en la época 12 (deteniéndose en la época 17), mientras que \texttt{ResNet50} alcanzó su óptimo en la época 15 (completando las 20 épocas).
+\end{itemize}
+
+\subsection{Resultados globales, por clase y prueba estadística de McNemar}
+La Figura~\ref{fig:curvas_entrenamiento} muestra la convergencia estable y sin sobreajuste severo de ambas arquitecturas. La Tabla~\ref{tab:comparativa_modelos} resume el desempeño y costo computacional evaluados en el conjunto aislado de prueba ($n=4{,}050$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/modelo_curvas_entrenamiento.png}
+    \caption{Curvas de pérdida y F1-macro en entrenamiento y validación de \texttt{ResNet50} frente a \texttt{EfficientNet-B0} sobre GPU NVIDIA L4.}
+    \label{fig:curvas_entrenamiento}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Comparativa global de desempeño y eficiencia en el conjunto de prueba de EuroSAT ($n=4{,}050$).}
+\label{tab:comparativa_modelos}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Arquitectura} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1-m} & \textbf{Parám.} & \textbf{Peso} & \textbf{Entreno} & \textbf{Latencia} \\
+ & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & & \textbf{(MB)} & \textbf{(s)} & \textbf{(ms/img)} \\
+\midrule
+\texttt{ResNet50}        & 98.94 & 98.88 & 98.94 & 98.90 & 23,528,522 & 90.06 & 1,034.52 & 0.833 \\
+\textbf{\texttt{EfficientNet-B0}} & \textbf{99.01} & \textbf{99.01} & \textbf{98.98} & \textbf{98.99} & \textbf{4,020,358} & \textbf{15.62} & \textbf{718.01} & \textbf{0.597} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Para determinar si la diferencia observada de $+0.07$ puntos porcentuales en exactitud ($+0.09$ en F1-macro) a favor de \texttt{EfficientNet-B0} era estadísticamente significativa, ejecutamos la prueba pareada de McNemar ($\alpha = 0.05$) sobre las mismas $4{,}050$ imágenes de prueba. La tabla de contingencia $2 \times 2$ registró $3{,}985$ aciertos simultáneos, $18$ errores simultáneos, $22$ imágenes acertadas únicamente por \texttt{ResNet50} y $25$ imágenes acertadas únicamente por \texttt{EfficientNet-B0}, produciendo un estadístico $\chi^2 = 0.0851$ y un valor $p = 0.7705 \ge 0.05$. Al existir un \textbf{empate estadístico} en capacidad predictiva, nuestro criterio de decisión seleccionó a \textbf{\texttt{EfficientNet-B0}} como modelo de producción por su superioridad en eficiencia: requiere $5.9\times$ menos parámetros, $5.8\times$ menos espacio en disco, $30.6\%$ menos tiempo de entrenamiento y $1.4\times$ menor latencia por imagen.
+
+El desglose por clase (Tabla~\ref{tab:f1_por_clase} y Figura~\ref{fig:f1_por_clase}) muestra que ambas redes superan $97.1\%$ de F1-score en todas las categorías. Las clases con estructura visual definida (\texttt{SeaLake}, \texttt{Forest}, \texttt{Residential}, \texttt{Industrial} y \texttt{River}) superan el $99.4\%$, mientras que las confusiones residuales visibles en la matriz de confusión (Figura~\ref{fig:matrices_confusion}) se concentran entre coberturas agrícolas y herbáceas afines (\texttt{AnnualCrop} frente a \texttt{PermanentCrop}, con $1.8\%$ de error en \texttt{EfficientNet-B0}, y \texttt{PermanentCrop} frente a \texttt{HerbaceousVegetation}, con $1.3\%$). El Panel BI~2 (Figura~\ref{fig:bi_panel2}) sintetiza esta evaluación directamente desde BigQuery.
+
+\begin{table}[H]
+\centering
+\caption{Desempeño F1-score por clase en el conjunto de prueba de EuroSAT ($n=4{,}050$).}
+\label{tab:f1_por_clase}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Clase EuroSAT} & \textbf{Soporte ($n$)} & \textbf{F1 ResNet50 (\%)} & \textbf{F1 EfficientNet-B0 (\%)} & \textbf{$\Delta$ (pp)} \\
+\midrule
+\texttt{AnnualCrop}           & 450 & 97.44 & \textbf{98.10} & $+0.66$ \\
+\texttt{Forest}               & 450 & \textbf{99.78} & 99.56 & $-0.22$ \\
+\texttt{HerbaceousVegetation} & 450 & 98.33 & \textbf{98.57} & $+0.24$ \\
+\texttt{Highway}              & 375 & \textbf{99.47} & 99.07 & $-0.40$ \\
+\texttt{Industrial}           & 375 & 99.47 & 99.47 & $0.00$ \\
+\texttt{Pasture}              & 300 & 97.86 & \textbf{98.49} & $+0.63$ \\
+\texttt{PermanentCrop}        & 375 & 97.19 & \textbf{97.74} & $+0.55$ \\
+\texttt{Residential}          & 450 & \textbf{99.78} & 99.55 & $-0.23$ \\
+\texttt{River}                & 375 & \textbf{99.73} & 99.47 & $-0.26$ \\
+\texttt{SeaLake}              & 450 & \textbf{100.00} & 99.89 & $-0.11$ \\
+\midrule
+\textbf{Promedio Macro}       & \textbf{4,050} & \textbf{98.90} & \textbf{98.99} & \textbf{$+0.09$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/modelo_matrices_confusion.png}
+    \caption{Matrices de confusión normalizadas por fila en el conjunto de prueba de EuroSAT ($n=4{,}050$) para \texttt{ResNet50} y \texttt{EfficientNet-B0}.}
+    \label{fig:matrices_confusion}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figuras/modelo_f1_por_clase.png}
+    \caption{Comparativa de F1-score por clase entre \texttt{ResNet50} y \texttt{EfficientNet-B0} en el conjunto de prueba.}
+    \label{fig:f1_por_clase}
+\end{figure}
+
+\subsection{Explicabilidad visual con Grad-CAM}
+Aplicamos Grad-CAM sobre la última capa convolucional de \texttt{EfficientNet-B0} (\texttt{conv\_head}) para auditar qué regiones impulsan cada predicción. En la Figura~\ref{fig:gradcam_eurosat} se observa que en los aciertos el modelo concentra su atención sobre atributos semánticos reales: la trama urbana en \texttt{Residential}, las cubiertas industriales en \texttt{Industrial}, el trazo vial rectilíneo en \texttt{Highway} y los surcos de cultivo en \texttt{AnnualCrop}. En las confusiones analizadas, la activación se explica por ambigüedad geométrica real del parche, como un cauce fluvial recto confundido con carretera (\texttt{River\_680} $\rightarrow$ \texttt{Highway}) o parcelas sin cultivo activo confundidas entre \texttt{AnnualCrop}, \texttt{PermanentCrop} y \texttt{Pasture}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figuras/gradcam_eurosat_ejemplos.png}
+    \caption{Mapas de activación Grad-CAM sobre aciertos y confusiones representativas de \texttt{EfficientNet-B0} en el conjunto de prueba de EuroSAT.}
+    \label{fig:gradcam_eurosat}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figuras/bi_panel2_evaluacion_cnn.png}
+    \caption{Panel Ejecutivo BI~2 (300~DPI) conectado en vivo a BigQuery (\texttt{model\_evaluation\_metrics} y \texttt{v\_matriz\_confusion}).}
+    \label{fig:bi_panel2}
+\end{figure}
+
+% ==============================================================================
+% SECCIÓN 5: ETAPA 4: DETECCIÓN BITEMPORAL Y ANÁLISIS DE DOMAIN SHIFT
+% ==============================================================================
+\section{5. Etapa 4: Detección Bitemporal de Cambios (2018 vs. 2025) y Análisis de \textit{Domain Shift}}
+
+\subsection{Inferencia bitemporal y vistas analíticas Gold en BigQuery}
+Ejecutamos \texttt{EfficientNet-B0} en modo evaluación sobre las $2{,}802$ imágenes recortadas de Tlaxcala ($1{,}401$ celdas en 2018 y las mismas $1{,}401$ celdas en 2025), almacenando las probabilidades Top-3 en \texttt{bitemporal\_\allowbreak predictions}. Para mitigar las confusiones finas entre clases agrícolas o urbanas afines, definimos en \texttt{02\_\allowbreak gold\_\allowbreak views.sql} el emparejamiento 1:1 (\texttt{v\_\allowbreak deteccion\_\allowbreak cambios}) con un mapeo a cuatro macro-categorías ecológicas: \texttt{Bosque} (\texttt{Forest}), \texttt{Urbano\_\allowbreak Infraestructura} (\texttt{Residential}, \texttt{Industrial}, \texttt{Highway}), \texttt{Agricola\_\allowbreak Vegetacion\_\allowbreak Abierta} (\texttt{AnnualCrop}, \texttt{PermanentCrop}, \texttt{Pasture}, \texttt{HerbaceousVegetation}) y \texttt{Cuerpos\_\allowbreak Agua} (\texttt{River}, \texttt{SeaLake}). El fragmento SQL siguiente muestra la lógica de categorización y cálculo de confianza conjunta en BigQuery:
+
+\begin{lstlisting}[style=estiloSQL]
+SELECT
+  p18.tile_id, g.area_hectares,
+  p18.clase_2018, p25.clase_2025,
+  (p18.clase_2018 != p25.clase_2025) AS cambio_detectado,
+  LEAST(p18.conf_2018, p25.conf_2025) AS confianza_conjunta,
+  (p18.macro_clase_2018 != p25.macro_clase_2025) AS cambio_macro,
+  CASE
+    WHEN p18.macro_clase_2018 = 'Bosque' AND p25.macro_clase_2025 != 'Bosque'
+      THEN 'Perdida_Forestal'
+    WHEN p18.macro_clase_2018 != 'Urbano_Infraestructura'
+     AND p25.macro_clase_2025 = 'Urbano_Infraestructura'
+      THEN 'Expansion_Urbana_Industrial'
+    WHEN p18.macro_clase_2018 != 'Bosque' AND p25.macro_clase_2025 = 'Bosque'
+      THEN 'Recuperacion_Forestal'
+    WHEN p18.macro_clase_2018 = p25.macro_clase_2025 THEN 'Sin_Cambio_Macro'
+    ELSE 'Otra_Transicion'
+  END AS categoria_cambio
+FROM p2018 AS p18
+INNER JOIN p2025 AS p25 ON p18.tile_id = p25.tile_id
+INNER JOIN geo   AS g   ON p18.tile_id = g.tile_id;
+\end{lstlisting}
+
+\subsection{Balance neto y matriz de transición territorial (2018--2025)}
+Sobre la superficie total monitoreada de $57{,}384.96\text{ ha}$ ($1{,}401$ celdas), la vista \texttt{v\_\allowbreak deteccion\_\allowbreak cambios} registró $562$ celdas con cambio fino en 10 clases ($23{,}019.52\text{ ha}$, $40.11\%$) y $327$ celdas con cambio estructural en 4 macro-categorías ($13{,}393.92\text{ ha}$, $23.34\%$), mientras $1{,}074$ celdas ($43{,}991.04\text{ ha}$, $76.66\%$) mantuvieron estable su macro-categoría. Por tipo de transición estructural, se contabilizaron $265$ celdas en \texttt{Otra\_\allowbreak Transicion} ($10{,}854.40\text{ ha}$), $60$ celdas en \texttt{Expansion\_\allowbreak Urbana\_\allowbreak Industrial} ($2{,}457.60\text{ ha}$), $2$ celdas en \texttt{Perdida\_\allowbreak Forestal} ($81.92\text{ ha}$) y $0$ en \texttt{Recuperacion\_\allowbreak Forestal}.
+
+Las Tablas~\ref{tab:balance_macro} y~\ref{tab:matriz_transicion_4x4} presentan el balance neto y la matriz completa de transición $4 \times 4$ obtenidos de \texttt{v\_matriz\_transicion\_hectareas}, complementados visualmente por las Figuras~\ref{fig:cambios_macro}, \ref{fig:matriz_transicion} y~\ref{fig:mapa_espacial}.
+
+\begin{table}[H]
+\centering
+\caption{Balance neto de superficie por macro-categoría ecológica en Tlaxcala (2018 frente a 2025).}
+\label{tab:balance_macro}
+\footnotesize
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Macro-categoría} & \textbf{Celdas} & \textbf{Ha 2018} & \textbf{Celdas} & \textbf{Ha 2025} & \textbf{$\Delta$ Ha} & \textbf{$\Delta$ (\%)} \\
+ & \textbf{2018} & & \textbf{2025} & & & \\
+\midrule
+\texttt{Bosque}                       &     2 &     81.92 &     0 &      0.00 &    $-81.92$ & $-100.00$ \\
+\texttt{Urbano\_Infraestructura}      &   161 &  6,594.56 &   125 &  5,120.00 & $-1,474.56$ &  $-22.36$ \\
+\texttt{Agricola\_Vegetacion\_Abierta} & 1,051 & 43,048.96 & 1,072 & 43,909.12 &   $+860.16$ &   $+2.00$ \\
+\texttt{Cuerpos\_Agua}                &   187 &  7,659.52 &   204 &  8,355.84 &   $+696.32$ &   $+9.09$ \\
+\midrule
+\textbf{Total monitoreado}            & \textbf{1,401} & \textbf{57,384.96} & \textbf{1,401} & \textbf{57,384.96} & \textbf{$0.00$} & \textbf{$0.00$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Matriz de transición $4 \times 4$ en hectáreas (y número de celdas entre paréntesis) entre 2018 y 2025.}
+\label{tab:matriz_transicion_4x4}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Origen 2018 $\downarrow$ / Dest. 2025 $\rightarrow$} & \textbf{Bosque} & \textbf{Urbano/Inf.} & \textbf{Agríc./Veg.} & \textbf{Agua} & \textbf{Total 2018} \\
+\midrule
+\texttt{Bosque}                       & 0.00 (0) &     0.00 (0)  &     40.96 (1)   &    40.96 (1)  &     81.92 (2) \\
+\texttt{Urbano\_Infraestructura}      & 0.00 (0) & 2,662.40 (65) &  3,031.04 (74)  &   901.12 (22) &  6,594.56 (161) \\
+\texttt{Agricola\_Veg.\_Abierta}      & 0.00 (0) & 1,925.12 (47) & 37,519.36 (916) & 3,604.48 (88) & 43,048.96 (1,051) \\
+\texttt{Cuerpos\_Agua}                & 0.00 (0) &   532.48 (13) &  3,317.76 (81)  & 3,809.28 (93) &  7,659.52 (187) \\
+\midrule
+\textbf{Total 2025}                   & \textbf{0.00 (0)} & \textbf{5,120.00 (125)} & \textbf{43,909.12 (1,072)} & \textbf{8,355.84 (204)} & \textbf{57,384.96 (1,401)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/cambios_macro_2018_2025.png}
+    \caption{Distribución de superficie por macro-categoría ecológica (2018 frente a 2025) y balance neto en hectáreas.}
+    \label{fig:cambios_macro}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figuras/cambios_matriz_transicion.png}
+    \caption{Matrices de transición territorial en hectáreas: vista robusta $4 \times 4$ (izquierda) y vista detallada $10 \times 10$ (derecha).}
+    \label{fig:matriz_transicion}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/cambios_mapa_espacial_tlaxcala.png}
+    \caption{Distribución espacial de los cambios macro-ecológicos detectados sobre las $1{,}401$ celdas georreferenciadas de La Malinche y el cinturón urbano-agrícola de Tlaxcala.}
+    \label{fig:mapa_espacial}
+\end{figure}
+
+\subsection{Hallazgo científico central: diagnóstico riguroso del \textit{Domain Shift}}
+El análisis crítico de la Tabla~\ref{tab:balance_macro} y la Tabla~\ref{tab:matriz_transicion_4x4} revela dos resultados que deben interpretarse con rigor técnico en lugar de aceptarse acríticamente:
+\begin{itemize}
+    \item La vista oficial \texttt{v\_alertas\_alta\_confianza} ($\text{confianza conjunta} \ge 0.80$) registró \textbf{$0$ alertas}: entre las $327$ celdas con cambio estructural, la confianza conjunta máxima fue $0.7424$ (celda \texttt{r016\_c002}) y la media global en las $1{,}401$ celdas fue $0.4413$ ($0.481$ en celdas sin cambio macro).
+    \item La macro-categoría \texttt{Cuerpos\_Agua} ---casi en su totalidad predicciones de \texttt{SeaLake}--- concentró $7{,}659.52\text{ ha}$ en 2018 ($187$ celdas) y $8{,}355.84\text{ ha}$ en 2025 ($204$ celdas), mientras \texttt{Bosque} apenas alcanzó $81.92\text{ ha}$ ($2$ celdas) en 2018 y $0.00\text{ ha}$ en 2025, pese a que el polígono cubre el macizo boscoso de La Malinche.
+\end{itemize}
+
+Al cruzar los resultados del EDA de BigQuery con los mapas de activación Grad-CAM (Figura~\ref{fig:gradcam_tlaxcala}) y el Panel BI~3 (Figura~\ref{fig:bi_panel3}), identificamos tres causas técnicas convergentes que explican este desplazamiento de dominio (\textit{domain shift}):
+\begin{enumerate}
+    \item \textbf{Brecha radiométrica entre Sentinel-2 L1C y L2A:} EuroSAT fue construido con productos Sentinel-2 Nivel-1C en Europa, donde la dispersión atmosférica sin corregir eleva la intensidad del canal azul ($B=103.98 > G=96.97 > R=87.82$). En contraste, las capturas de Tlaxcala son Nivel-2A (reflectancia de superficie corregida atmosféricamente) tomadas en plena temporada seca de marzo, con suelos expuestos y vegetación en estrés hídrico que producen un perfil cálido con azul reducido a menos de la mitad ($B=46.71$ en 2018 y $B=51.15$ en 2025).
+    \item \textbf{Diferencias espectrales y topográficas del dosel forestal:} En EuroSAT, \texttt{Forest} corresponde a bosques templados europeos homogéneos sobre relieve plano, mientras que las laderas volcánicas de La Malinche presentan bosques oscuros de coníferas de alta montaña con fuertes sombras topográficas y muy baja reflectancia y textura. Al quedar fuera de la distribución RGB de \texttt{Forest} europeo, la red proyecta esas laderas oscuras hacia la otra clase oscura de baja varianza presente en su entrenamiento: \texttt{SeaLake}. Este mecanismo se aprecia directamente en las celdas \texttt{r023\_c014} y \texttt{r023\_c015} de la Figura~\ref{fig:gradcam_tlaxcala}.
+    \item \textbf{Efecto de \texttt{label\_smoothing=0.1} en la calibración Softmax:} El suavizado de etiquetas empleado durante el entrenamiento mejora la generalización y previene la sobreconfianza, pero comprime el techo de probabilidades Softmax hacia $\approx 0.90$ incluso en aciertos claros dentro del dominio; fuera de dominio (Tlaxcala), la incertidumbre adicional desplaza las probabilidades máximas por debajo del umbral estricto de $0.80$ cuando se exige la condición conjunta $\min(p_{2018}, p_{2025}) \ge 0.80$.
+\end{enumerate}
+
+A pesar de este desplazamiento sobre el dosel volcánico, el modelo conserva una discriminación visual sólida en coberturas con geometría antrópica de alto contraste. Como se observa en la Figura~\ref{fig:gradcam_tlaxcala}, la celda \texttt{r016\_c002} ($19.2357^\circ, -98.2053^\circ$) pasa de terreno parcelado (\texttt{PermanentCrop}, $74.2\%$) en 2018 a nuevas naves industriales de cubierta metálica blanca (\texttt{Industrial}, $90.1\%$, confianza conjunta $74.24\%$) en 2025, con Grad-CAM focalizado con precisión sobre las nuevas edificaciones. De forma análoga, \texttt{r026\_c018} ($19.1774^\circ, -98.1082^\circ$) captura la densificación industrial sobre suelo agrícola ($71.39\%$ de confianza conjunta).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\linewidth]{figuras/cambios_ejemplos_gradcam_tlaxcala.png}
+    \caption{Casos reales bitemporales en Tlaxcala con mapas Grad-CAM: contraste entre \textit{domain shift} en ladera volcánica (\texttt{r023\_c014}, \texttt{r023\_c015}) y expansión industrial real confirmada (\texttt{r016\_c002}, \texttt{r026\_c018}).}
+    \label{fig:gradcam_tlaxcala}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figuras/bi_panel3_monitoreo_tlaxcala.png}
+    \caption{Panel Ejecutivo BI~3 (300~DPI) conectado en vivo a \texttt{v\_deteccion\_cambios}, integrando el mapa georreferenciado, la matriz $4 \times 4$ y el histograma de confianza conjunta con el umbral $0.80$.}
+    \label{fig:bi_panel3}
+\end{figure}
+
+% ==============================================================================
+% SECCIÓN 6: ETAPA 5: CAPA UNIFICADA DE VISUALIZACIÓN BI Y APP STREAMLIT
+% ==============================================================================
+\section{6. Etapa 5: Capa Unificada de Visualización BI y Aplicación Web en Streamlit}
+
+Para la capa de consumo final diseñamos una solución 100\% reproducible en Python conectada en vivo a Google BigQuery Sandbox (\texttt{create\_\allowbreak bqstorage\_\allowbreak client=False}). Además de los tres tableros ejecutivos estáticos a 300~DPI (\texttt{generar\_\allowbreak tableros\_\allowbreak bi\_\allowbreak bq.py}, mostrados en las Figuras~\ref{fig:bi_panel1}, \ref{fig:bi_panel2} y~\ref{fig:bi_panel3}), construimos la aplicación web interactiva \texttt{05\_\allowbreak app\_\allowbreak streamlit/\allowbreak app.py} con autenticación dual (\texttt{st.secrets} para Streamlit Community Cloud y \texttt{.env} + \texttt{credentials/\allowbreak gcp-key.json} en local) y caché de consultas (\texttt{@st.cache\_\allowbreak data(ttl=600)}). Para operar con holgura bajo el límite de $1\text{ GB}$ de RAM en despliegue gratuito, los mosaicos RGB completos y $240$ mapas PNG de Grad-CAM ($60$ celdas prioritarias, $12.86\text{ MB}$ totales) se precalcularon en Colab y se sirven desde \texttt{05\_\allowbreak app\_\allowbreak streamlit/\allowbreak assets/}.
+
+\subsection{Pestaña 1: Comparador Antes y Después (2018 vs. 2025)}
+La primera pestaña presenta cuatro tarjetas KPI en vivo desde BigQuery ($57{,}384.96\text{ ha}$, $327$ cambios macro, $81.92\text{ ha}$ de pérdida forestal detectada y $2{,}457.60\text{ ha}$ de expansión urbana/industrial), seguidas de un deslizador interactivo (\textit{JuxtaposeJS}) que permite contrastar directamente las escenas calibradas Sentinel-2 L2A de 2018 y 2025 sobre La Malinche y su cinturón urbano (Figura~\ref{fig:st_tab1_a}). Debajo, un mapa interactivo en \texttt{Folium} consulta \texttt{v\_deteccion\_cambios} para desplegar las celdas por cobertura 2018, 2025, cambios macro o alertas oficiales, incorporando un aviso explícito sobre el hallazgo de \textit{domain shift} y un deslizador exploratorio de confianza conjunta (Figura~\ref{fig:st_tab1_b}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab1_comparador1.png}
+    \caption{Aplicación Streamlit (Pestaña~1): tarjetas KPI en vivo desde BigQuery y deslizador satelital interactivo 2018 frente a 2025.}
+    \label{fig:st_tab1_a}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab1_comparador2.png}
+    \caption{Aplicación Streamlit (Pestaña~1): mapa geoespacial interactivo en \texttt{Folium} conectado a \texttt{v\_deteccion\_cambios} con control exploratorio de umbral de confianza.}
+    \label{fig:st_tab1_b}
+\end{figure}
+
+\subsection{Pestaña 2: Inspector de Predicciones y Explicabilidad (Grad-CAM)}
+La segunda pestaña permite filtrar las $60$ celdas con activos Grad-CAM precalculados por categoría de cambio y umbral mínimo de confianza. Al seleccionar una celda (como \texttt{r016\_c003} en la Figura~\ref{fig:st_tab2}), la interfaz despliega lado a lado el parche Sentinel-2 y su mapa de activación Grad-CAM para 2018 y 2025 junto con las gráficas interactivas de probabilidad Softmax Top-3 consultadas desde BigQuery.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab2_gradcam.png}
+    \caption{Aplicación Streamlit (Pestaña~2): inspector bitemporal con parches Sentinel-2, mapas de calor Grad-CAM precalculados y distribución Softmax Top-3.}
+    \label{fig:st_tab2}
+\end{figure}
+
+\subsection{Pestaña 3: Analítica Territorial y Modelos CNN (BigQuery)}
+La tercera pestaña integra cuatro bloques interactivos en \texttt{Plotly} conectados en vivo a las vistas Gold: (1) comparativa de superficie 2018 frente a 2025 y balance neto en hectáreas con selector dinámico entre 4 macro-categorías y 10 clases EuroSAT (Figura~\ref{fig:st_tab3_a}), (2) matriz de transición interactiva en hectáreas (Figura~\ref{fig:st_tab3_b}), (3) tabla comparativa de \texttt{EfficientNet-B0} frente a \texttt{ResNet50} con banner del resultado de McNemar, barras de F1 por clase y matriz de confusión conmutada por modelo (Figura~\ref{fig:st_tab3_c}), y (4) tabla filtrable de alertas y cambios estructurales prioritarios con exportación directa a CSV (Figura~\ref{fig:st_tab3_d}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab3_analitica1.png}
+    \caption{Aplicación Streamlit (Pestaña~3): superficie por cobertura 2018 frente a 2025 y balance neto territorial en hectáreas (\texttt{Plotly} en vivo).}
+    \label{fig:st_tab3_a}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab3_analitica2.png}
+    \caption{Aplicación Streamlit (Pestaña~3): matriz de transición territorial detallada en hectáreas consultada desde \texttt{v\_matriz\_transicion\_hectareas}.}
+    \label{fig:st_tab3_b}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab3_analitica3.png}
+    \caption{Aplicación Streamlit (Pestaña~3): comparativa interactiva \texttt{ResNet50} frente a \texttt{EfficientNet-B0}, prueba de McNemar y matriz de confusión desde BigQuery.}
+    \label{fig:st_tab3_c}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab3_analitica4.png}
+    \caption{Aplicación Streamlit (Pestaña~3): tabla filtrable de cambios estructurales prioritarios con descarga directa en formato CSV.}
+    \label{fig:st_tab3_d}
+\end{figure}
+
+\subsection{Pestaña 4: EDA y Gobernanza del Dataset (BigQuery)}
+La cuarta pestaña cierra la trazabilidad de punta a punta auditando en vivo la vista \texttt{v\_eda\_clases} de la capa Silver. Despliega las cuatro tarjetas KPI de gobernanza ($27{,}000$ imágenes, $10$ clases, $0$ duplicados MD5, $100.0\%$ de integridad) junto con las gráficas interactivas de partición estratificada \texttt{train/val/test} y perfil radiométrico medio RGB (Figura~\ref{fig:st_tab4_a}), además de la tabla resumen completa de las 10 clases con estadísticas radiométricas, peso promedio de archivo y botón de exportación a CSV (Figura~\ref{fig:st_tab4_b}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab4_eda1.png}
+    \caption{Aplicación Streamlit (Pestaña~4): KPIs en vivo de \texttt{v\_eda\_clases}, partición estratificada \texttt{train/val/test} y perfil radiométrico medio RGB.}
+    \label{fig:st_tab4_a}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figuras/streamlit_tab4_eda2.png}
+    \caption{Aplicación Streamlit (Pestaña~4): tabla completa de gobernanza y estadísticas radiométricas de las 10 clases EuroSAT con exportación a CSV.}
+    \label{fig:st_tab4_b}
+\end{figure}
+
+% ==============================================================================
+% SECCIÓN 7: CONCLUSIONES, LIMITACIONES Y TRABAJO FUTURO
+% ==============================================================================
+\section{7. Conclusiones, Limitaciones y Trabajo Futuro}
+
+\subsection{Conclusiones}
+\begin{enumerate}
+    \item \textbf{Viabilidad de Big Data \textit{serverless} a costo cero:} La combinación de STAC/COG, Apache Parquet (reducción del $96.9\%$ en metadatos de EuroSAT y de $1.44\text{ GB}$ a $49.46\text{ MB}$ en rásteres Sentinel-2), Google BigQuery Sandbox y cómputo GPU desacoplado en Colab permitió ejecutar un flujo geoespacial y de Deep Learning reproducible sin infraestructura local ni cargos de facturación.
+    \item \textbf{Importancia crítica de la auditoría radiométrica:} Detectar y corregir automáticamente el desplazamiento $+1000\text{ DN}$ del baseline \texttt{PB 05.11} en la escena 2025 resultó indispensable para garantizar comparabilidad física real frente a la captura 2018 (\texttt{PB 02.12}).
+    \item \textbf{Selección estadística orientada a producción:} Aunque \texttt{EfficientNet-B0} ($99.01\%$ Accuracy, $98.99\%$ F1-macro) y \texttt{ResNet50} ($98.94\%$ Accuracy, $98.90\%$ F1-macro) empataron estadísticamente según McNemar ($p = 0.7705$), elegir \texttt{EfficientNet-B0} redujo $5.8\times$ el tamaño del artefacto y $1.4\times$ la latencia sin sacrificar precisión.
+    \item \textbf{Valor analítico de reportar el \textit{domain shift}:} Documentar con evidencia cuantitativa por qué \texttt{v\_alertas\_alta\_confianza} registró $0$ alertas ($\ge 0.80$) y por qué las laderas oscuras de La Malinche se confundieron hacia \texttt{SeaLake} demuestra que un $99\%$ de exactitud en un conjunto de referencia europeo no garantiza transferencia directa (\textit{zero-shot}) a otro régimen atmosférico (L1C $\rightarrow$ L2A) y ecológico. Al mismo tiempo, la confirmación vía Grad-CAM de expansiones industriales reales (\texttt{r016\_c002}, \texttt{r026\_c018}) valida el potencial operativo del sistema una vez adaptado al dominio local.
+\end{enumerate}
+
+\subsection{Limitaciones identificadas y trabajo futuro}
+Para llevar este prototipo a un sistema operativo de vigilancia ambiental en Tlaxcala, proponemos cuatro líneas concretas de mejora:
+\begin{itemize}
+    \item \textbf{Adaptación de dominio (\textit{fine-tuning} local en L2A):} Construir un conjunto etiquetado de $1{,}000$ a $2{,}000$ parches verificados en campo o con fotointerpretación de alta resolución sobre Tlaxcala y el Eje Neovolcánico en formato Sentinel-2 L2A (incluyendo bosques de oyamel/pino en sombra topográfica y parcelas de temporada seca) para reajustar las capas superiores de \texttt{EfficientNet-B0}.
+    \item \textbf{Incorporación de bandas multiespectrales e índices biofísicos:} Ampliar la entrada del modelo más allá del RGB visible integrando el infrarrojo cercano (\texttt{B08}) y el infrarrojo de onda corta (\texttt{B11}, \texttt{B12}), junto con índices espectrales determinísticos como NDVI (vegetación), NDWI (agua) y NDBI (suelo urbano), lo que eliminaría de raíz la confusión entre coníferas en sombra y cuerpos de agua.
+    \item \textbf{Calibración post-entrenamiento de confianza:} Aplicar escalado por temperatura (\textit{temperature scaling}) sobre los \textit{logits} en un conjunto de validación local para recalibrar las probabilidades Softmax mitigando la compresión introducida por \texttt{label\_smoothing=0.1}.
+    \item \textbf{Segmentación semántica a nivel de píxel:} Evolucionar de clasificación por parche de $640 \times 640\text{ m}$ ($40.96\text{ ha}$) hacia arquitecturas de segmentación semántica (como U-Net o SegFormer con \textit{backbone} \texttt{EfficientNet}) para delinear polígonos exactos de deforestación y expansión urbana con resolución de $10\text{ m}$.
+\end{itemize}
+
+% ==============================================================================
+% SECCIÓN 8: REFERENCIAS BIBLIOGRÁFICAS
+% ==============================================================================
+\section{8. Referencias Bibliográficas}
+
+\begin{enumerate}
+    \item Helber, P., Bischke, B., Dengel, A., \& Borth, D. (2019). \textit{EuroSAT: A Novel Dataset and Deep Learning Benchmark for Land Use and Land Cover Classification}. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing, 12(7), 2217--2226. \url{https://doi.org/10.1109/JSTARS.2019.2918242}
+    \item He, K., Zhang, X., Ren, S., \& Sun, J. (2016). \textit{Deep Residual Learning for Image Recognition}. Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 770--778. \url{https://doi.org/10.1109/CVPR.2016.90}
+    \item Tan, M., \& Le, Q. V. (2019). \textit{EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks}. Proceedings of the 36th International Conference on Machine Learning (ICML), PMLR 97, 6105--6114.
+    \item Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., \& Batra, D. (2017). \textit{Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization}. Proceedings of the IEEE International Conference on Computer Vision (ICCV), 618--626.
+    \item McNemar, Q. (1947). \textit{Note on the sampling error of the difference between correlated proportions or percentages}. Psychometrika, 12(2), 153--157.
+    \item European Space Agency (ESA). (2022). \textit{Sentinel-2 Products Specification Document: Processing Baseline 04.00 Radiometric Offset Introduction}. Copernicus Sentinel-2 Mission Technical Documentation. \url{https://sentiwiki.copernicus.eu/web/s2-processing}
+    \item Microsoft Planetary Computer. (2025). \textit{Sentinel-2 Level-2A STAC Collection}. \url{https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a}
+    \item Google Cloud. (2025). \textit{BigQuery Documentation: Architecture, Geography Functions and BigQuery Sandbox}. \url{https://cloud.google.com/bigquery/docs}
+\end{enumerate}
 
 \end{document}
