@@ -32,7 +32,7 @@ El proyecto implementa una **Arquitectura Medallón (*Bronze* → *Silver* → *
 
 ---
 
-## Resumen Ejecutivo de Resultados
+## Resumen de Resultados
 
 ### 1. Capas Bronze y Silver (Ingesta, Parquet y EDA en BigQuery)
 
@@ -121,7 +121,7 @@ Big-Data-Proyecto-Final/
 │   ├── utils_bq.py                            # Cliente BigQuery Sandbox con soporte dual (.env/secrets)
 │   ├── generar_tableros_bi_bq.py              # Generador reproducible de los 3 paneles BI (300 DPI)
 │   ├── requirements.txt                       # Dependencias ligeras para Streamlit Community Cloud
-│   └── assets/                                # Mosaicos RGB 2018/2025 + 240 PNGs Grad-CAM (12.86 MB)
+│   └── assets/                                # Mosaicos RGB 2018/2025 + 240 PNGs Grad-CAM (12.35 MB)
 │
 ├── docs/
 │   ├── arquitectura_pipeline.png              # Diagrama de arquitectura del sistema

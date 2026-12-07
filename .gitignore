@@ -15,6 +15,7 @@ service_account*.json
 # --- Datos pesados, Data Lake local y artefactos binarios ---
 data/
 tomas_evidencias/
+entregables/
 *.tif
 *.tiff
 *.jpg
